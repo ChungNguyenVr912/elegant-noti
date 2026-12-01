@@ -12,6 +12,9 @@ public sealed class AppSettings
     /// <summary>Custom background colour "#RRGGBB"; null = the theme's colours.</summary>
     public string? BackgroundColor { get; set; }
 
+    /// <summary>Custom accent colour "#RRGGBB" (buttons, sliders, toggles, highlights); null = theme.</summary>
+    public string? AccentColor { get; set; }
+
     /// <summary>When true, Opacity fades only backgrounds; text and icons stay opaque.</summary>
     public bool OpacityBackgroundOnly { get; set; }
     public bool CompactMode { get; set; }

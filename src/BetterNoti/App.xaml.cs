@@ -69,6 +69,7 @@ public partial class App : Application
         AppPaths.Ensure();
         _settings = new SettingsService(AppPaths.SettingsPath);
         _customBg = ParseColor(_settings.Current.BackgroundColor);
+        _customAccent = ParseColor(_settings.Current.AccentColor);
         ApplyTheme(_settings.Current.Theme);
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
@@ -166,6 +167,42 @@ public partial class App : Application
         };
         Resources.MergedDictionaries[0] = dict;
         ApplySurfaces(); // overrides are built from the theme's brushes
+        ApplyAccent(dark);
+    }
+
+    private static readonly string[] AccentKeys = { "Accent", "AccentSoft", "AccentText" };
+    private Color? _customAccent;
+
+    /// <summary>Custom accent colour; <c>null</c> = the theme's accent.</summary>
+    public void SetCustomAccent(Color? color)
+    {
+        _customAccent = color is { } c ? Color.FromRgb(c.R, c.G, c.B) : null;
+        ApplyTheme(_settings?.Current.Theme ?? "System");
+    }
+
+    /// <summary>
+    /// Overrides Accent / AccentSoft / AccentText at the top level of Application.Resources.
+    /// AccentText (text on accent fills) is white or near-black depending on the accent's luminance.
+    /// </summary>
+    private void ApplyAccent(bool darkTheme)
+    {
+        if (_customAccent is not { } a)
+        {
+            foreach (var key in AccentKeys) Resources.Remove(key);
+            return;
+        }
+
+        SetBrush("Accent", a);
+        // Same translucency as the theme files: dark 0x29, light 0x1F.
+        SetBrush("AccentSoft", Color.FromArgb(darkTheme ? (byte)0x29 : (byte)0x1F, a.R, a.G, a.B));
+        SetBrush("AccentText", Luminance(a) > 0.62 ? Color.FromRgb(0x1B, 0x1B, 0x21) : Colors.White);
+
+        void SetBrush(string key, Color c)
+        {
+            var brush = new SolidColorBrush(c);
+            brush.Freeze();
+            Resources[key] = brush;
+        }
     }
 
     private static readonly string[] SurfaceKeys = { "WindowBg", "CardBg", "CardHoverBg", "InputBg" };

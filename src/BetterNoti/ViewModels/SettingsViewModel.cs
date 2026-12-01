@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -19,53 +20,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
 
-    /// <summary>Background colour presets; Hex == null is the theme default.</summary>
-    public ObservableCollection<ColorSwatchViewModel> Swatches { get; } = new()
-    {
-        new(null, "Mặc định (theo theme)"),
-        new("#1F2228", "Graphite"), new("#141B2D", "Midnight"), new("#15241D", "Forest"),
-        new("#2A1520", "Wine"), new("#2B303B", "Slate"),
-        new("#F3EEE4", "Sand"), new("#E6F4EE", "Mint"), new("#E7F0FB", "Sky"), new("#EFEAF8", "Lavender"),
-    };
+    /// <summary>Background colour: presets + hex input.</summary>
+    public ColorPickerViewModel BackgroundPicker { get; }
 
-    [ObservableProperty] private string _customHex = "";
-    [ObservableProperty] private bool _customHexInvalid;
-
-    [RelayCommand]
-    private void SelectColor(string? hex) => ApplyBackground(hex);
-
-    partial void OnCustomHexChanged(string value)
-    {
-        if (_syncingHex) return;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            CustomHexInvalid = false;
-            return;
-        }
-        var color = App.ParseColor(value);
-        CustomHexInvalid = color == null;
-        if (color is { } c) ApplyBackground($"#{c.R:X2}{c.G:X2}{c.B:X2}", updateText: false);
-    }
-
-    private bool _syncingHex;
-
-    private void ApplyBackground(string? hex, bool updateText = true)
-    {
-        _settings.Current.BackgroundColor = hex;
-        _settings.Save();
-        App.Current.SetCustomBackground(App.ParseColor(hex));
-
-        foreach (var s in Swatches)
-            s.IsSelected = string.Equals(s.Hex, hex, StringComparison.OrdinalIgnoreCase);
-
-        if (updateText)
-        {
-            _syncingHex = true;
-            CustomHex = hex ?? "";
-            CustomHexInvalid = false;
-            _syncingHex = false;
-        }
-    }
+    /// <summary>Accent colour (buttons, sliders, toggles, highlights): presets + hex input.</summary>
+    public ColorPickerViewModel AccentPicker { get; }
 
     [ObservableProperty] private double _opacity;
     [ObservableProperty] private bool _opacityBackgroundOnly;
@@ -94,9 +53,32 @@ public sealed partial class SettingsViewModel : ObservableObject
         _compactToastEnabled = s.CompactToastEnabled;
         _compactToastSeconds = s.CompactToastSeconds;
         _glowSeconds = s.GlowSeconds;
-        _customHex = s.BackgroundColor ?? "";
-        foreach (var sw in Swatches)
-            sw.IsSelected = string.Equals(sw.Hex, s.BackgroundColor, StringComparison.OrdinalIgnoreCase);
+
+        BackgroundPicker = new ColorPickerViewModel(new[]
+        {
+            ((string?)null, "Mặc định (theo theme)"),
+            ("#1F2228", "Graphite"), ("#141B2D", "Midnight"), ("#15241D", "Forest"),
+            ("#2A1520", "Wine"), ("#2B303B", "Slate"),
+            ("#F3EEE4", "Sand"), ("#E6F4EE", "Mint"), ("#E7F0FB", "Sky"), ("#EFEAF8", "Lavender"),
+        }, s.BackgroundColor, hex =>
+        {
+            _settings.Current.BackgroundColor = hex;
+            _settings.Save();
+            App.Current.SetCustomBackground(App.ParseColor(hex));
+        });
+
+        AccentPicker = new ColorPickerViewModel(new[]
+        {
+            ((string?)null, "Mặc định (theo theme)"),
+            ("#3D63F2", "Blue"), ("#8B5CF6", "Violet"), ("#EC4899", "Pink"), ("#F43F5E", "Rose"),
+            ("#F97316", "Orange"), ("#F59E0B", "Amber"), ("#22C55E", "Green"), ("#14B8A6", "Teal"),
+            ("#64748B", "Slate"),
+        }, s.AccentColor, hex =>
+        {
+            _settings.Current.AccentColor = hex;
+            _settings.Save();
+            App.Current.SetCustomAccent(App.ParseColor(hex));
+        });
 
         // Apps from history plus apps that only exist in rules (history may have been cleared)
         var apps = store.GetApps();
@@ -222,12 +204,70 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 }
 
+/// <summary>
+/// Reusable colour choice: a row of preset swatches plus a "#RRGGBB" input.
+/// <c>apply(null)</c> means "theme default".
+/// </summary>
+public sealed partial class ColorPickerViewModel : ObservableObject
+{
+    private readonly Action<string?> _apply;
+    private bool _syncingHex;
+
+    public ColorPickerViewModel(IEnumerable<(string? Hex, string Label)> presets, string? current, Action<string?> apply)
+    {
+        _apply = apply;
+        foreach (var (hex, label) in presets)
+            Swatches.Add(new ColorSwatchViewModel(hex, label, SelectCommand));
+        _customHex = current ?? "";
+        MarkSelected(current);
+    }
+
+    public ObservableCollection<ColorSwatchViewModel> Swatches { get; } = new();
+
+    [ObservableProperty] private string _customHex;
+    [ObservableProperty] private bool _customHexInvalid;
+
+    [RelayCommand]
+    private void Select(string? hex) => Apply(hex, updateText: true);
+
+    partial void OnCustomHexChanged(string value)
+    {
+        if (_syncingHex) return;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            CustomHexInvalid = false;
+            return;
+        }
+        var color = App.ParseColor(value);
+        CustomHexInvalid = color == null;
+        if (color is { } c) Apply($"#{c.R:X2}{c.G:X2}{c.B:X2}", updateText: false);
+    }
+
+    private void Apply(string? hex, bool updateText)
+    {
+        _apply(hex);
+        MarkSelected(hex);
+        if (!updateText) return;
+        _syncingHex = true;
+        CustomHex = hex ?? "";
+        CustomHexInvalid = false;
+        _syncingHex = false;
+    }
+
+    private void MarkSelected(string? hex)
+    {
+        foreach (var s in Swatches)
+            s.IsSelected = string.Equals(s.Hex, hex, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
 public sealed partial class ColorSwatchViewModel : ObservableObject
 {
-    public ColorSwatchViewModel(string? hex, string label)
+    public ColorSwatchViewModel(string? hex, string label, System.Windows.Input.ICommand select)
     {
         Hex = hex;
         Label = label;
+        SelectCommand = select;
         if (App.ParseColor(hex) is { } c)
         {
             var solid = new SolidColorBrush(c);
@@ -250,6 +290,7 @@ public sealed partial class ColorSwatchViewModel : ObservableObject
     public string? Hex { get; }
     public string Label { get; }
     public Brush Brush { get; }
+    public System.Windows.Input.ICommand SelectCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 }
