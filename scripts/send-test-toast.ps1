@@ -1,6 +1,6 @@
-# Sends a Windows toast notification (as PowerShell) to test BetterNoti.
+# Sends a Windows toast notification (as PowerShell) to test ElegantNoti.
 param(
-    [string]$Title = 'BetterNoti test',
+    [string]$Title = 'ElegantNoti test',
     [string]$Body = "Xin chào! Đây là thông báo thử lúc $(Get-Date -Format 'HH:mm:ss')"
 )
 

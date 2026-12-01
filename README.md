@@ -1,4 +1,4 @@
-# BetterNoti
+# ElegantNoti
 
 A friendlier viewer for Windows notifications (C# .NET 8 WPF). It mirrors every Windows toast into a clean panel, keeps a history, and can stay on top of other windows.
 
@@ -7,7 +7,7 @@ A friendlier viewer for Windows notifications (C# .NET 8 WPF). It mirrors every 
 - Read/unread tracking; unread count shown in the header, the compact window, the tray icon and the taskbar
 - Always on top (pin button), compact mini window, adjustable opacity, click-through mode
 - Tray icon with menu; option to start with Windows (hidden in tray)
-- SQLite history (`%LOCALAPPDATA%\BetterNoti\history.db`), configurable retention
+- SQLite history (`%LOCALAPPDATA%\ElegantNoti\history.db`), configurable retention
 - Per-app rules: hide, or mute for 1h / 8h
 - Global hotkey **Ctrl+Alt+N**: show/hide window (also turns click-through off)
 - Dark / light / follow-system theme
@@ -18,7 +18,7 @@ A friendlier viewer for Windows notifications (C# .NET 8 WPF). It mirrors every 
 
 ## Build & run
 ```powershell
-dotnet run --project src/BetterNoti
+dotnet run --project src/ElegantNoti
 ```
 
 ## Publish a single .exe
@@ -39,5 +39,5 @@ The app uses `UserNotificationListener`. If it shows "Chưa có quyền đọc t
 
 ## Notes
 - Unpackaged apps cannot subscribe to `NotificationChanged`, so the listener polls every 1.5 s.
-- Windows still shows its own toast banners. To keep only BetterNoti, turn off banners per app in Windows Settings (the notifications still reach Action Center, so BetterNoti still sees them).
+- Windows still shows its own toast banners. To keep only ElegantNoti, turn off banners per app in Windows Settings (the notifications still reach Action Center, so ElegantNoti still sees them).
 - `scripts/make-icon.ps1` regenerates `Assets/app.ico`.

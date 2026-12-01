@@ -1,5 +1,5 @@
-# Generates src/BetterNoti/Assets/app.ico (PNG-compressed, multi-size) using System.Drawing.
-param([string]$Out = (Join-Path $PSScriptRoot '..\src\BetterNoti\Assets\app.ico'))
+# Generates src/ElegantNoti/Assets/app.ico (PNG-compressed, multi-size) using System.Drawing.
+param([string]$Out = (Join-Path $PSScriptRoot '..\src\ElegantNoti\Assets\app.ico'))
 
 Add-Type -AssemblyName System.Drawing
 
