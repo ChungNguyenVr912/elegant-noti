@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+
+namespace BetterNoti.Models;
+
+public sealed class AppSettings
+{
+    public bool AlwaysOnTop { get; set; }
+    public double Opacity { get; set; } = 1.0;
+    public bool CompactMode { get; set; }
+    public bool ClickThrough { get; set; }
+    public bool StartWithWindows { get; set; }
+    public int RetentionDays { get; set; } = 30;
+
+    /// <summary>"System", "Dark" or "Light".</summary>
+    public string Theme { get; set; } = "System";
+
+    /// <summary>Show a drop-down toast under the compact window for new notifications.</summary>
+    public bool CompactToastEnabled { get; set; } = true;
+
+    /// <summary>How long the wave keeps sweeping across the compact card after a new notification.</summary>
+    public double WaveSeconds { get; set; } = 2;
+
+    public bool GroupByApp { get; set; }
+    public bool UnreadOnly { get; set; }
+
+    public double? MainLeft { get; set; }
+    public double? MainTop { get; set; }
+    public double? MainWidth { get; set; }
+    public double? MainHeight { get; set; }
+    public double? CompactLeft { get; set; }
+    public double? CompactTop { get; set; }
+
+    /// <summary>Per-app rules keyed by AppUserModelId.</summary>
+    public Dictionary<string, AppRule> AppRules { get; set; } = new();
+}
+
+public sealed class AppRule
+{
+    public string AppName { get; set; } = "";
+
+    /// <summary>Hidden apps are still recorded but never shown or counted.</summary>
+    public bool Hidden { get; set; }
+
+    /// <summary>While muted, new notifications arrive already marked as read.</summary>
+    public DateTimeOffset? MutedUntil { get; set; }
+}

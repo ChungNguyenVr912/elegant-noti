@@ -1,0 +1,68 @@
+<Window x:Class="BetterNoti.Views.CompactWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BetterNoti mini" Width="340" Height="92"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Icon="/Assets/app.ico" UseLayoutRounding="True"
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextPrimary}">
+    <Grid Margin="10">
+        <Border CornerRadius="16" Background="{DynamicResource WindowBg}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.35" Color="Black"/>
+            </Border.Effect>
+        </Border>
+
+        <Border CornerRadius="16" Background="{DynamicResource WindowBg}" BorderBrush="{DynamicResource WindowBorder}"
+                BorderThickness="1" x:Name="Body" MouseLeftButtonDown="Body_MouseLeftButtonDown"
+                ToolTip="Kéo để di chuyển · Nhấp đúp để mở danh sách">
+            <!-- Rounded clip is applied in code-behind so the wave stays inside the card -->
+            <Grid x:Name="CardLayer" SizeChanged="CardLayer_SizeChanged">
+            <!-- Wave band swept left -> right across the card when a notification arrives -->
+            <!-- Canvas: no layout clipping, so the band can be wider than the card -->
+            <Canvas x:Name="WaveCanvas" IsHitTestVisible="False">
+                <Rectangle x:Name="WaveBand" Opacity="0">
+                    <Rectangle.RenderTransform>
+                        <TranslateTransform x:Name="WaveShift"/>
+                    </Rectangle.RenderTransform>
+                </Rectangle>
+            </Canvas>
+            <Grid Margin="12,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Big unread counter -->
+                <Grid x:Name="BadgeHost" Width="46" Height="46" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <ScaleTransform x:Name="BadgeScale" ScaleX="1" ScaleY="1"/>
+                    </Grid.RenderTransform>
+                    <Ellipse Fill="{DynamicResource InputBg}"
+                             Visibility="{Binding UnreadCount, Converter={StaticResource InvCountToVis}}"/>
+                    <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource IconFont}" FontSize="18"
+                               Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding UnreadCount, Converter={StaticResource InvCountToVis}}"/>
+                    <Ellipse Fill="{DynamicResource Badge}"
+                             Visibility="{Binding UnreadCount, Converter={StaticResource CountToVis}}"/>
+                    <TextBlock Text="{Binding UnreadCount, Converter={StaticResource CountText}}" FontSize="18" FontWeight="Bold"
+                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding UnreadCount, Converter={StaticResource CountToVis}}"/>
+                </Grid>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,6,0">
+                    <TextBlock Text="{Binding CompactHeadline}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CompactSubline}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextSecondary}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE8FB;" ToolTip="Đánh dấu tất cả đã đọc"
+                            Command="{Binding MarkAllReadCommand}"/>
+                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE740;" ToolTip="Mở rộng" Click="Expand_Click"/>
+                </StackPanel>
+            </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
