@@ -26,6 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _retentionDays;
     [ObservableProperty] private string _theme;
     [ObservableProperty] private bool _compactToastEnabled;
+    [ObservableProperty] private double _compactToastSeconds;
     [ObservableProperty] private double _glowSeconds;
 
     public SettingsViewModel(SettingsService settings, HistoryStore store, ShellController shell)
@@ -41,6 +42,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _retentionDays = s.RetentionDays;
         _theme = s.Theme;
         _compactToastEnabled = s.CompactToastEnabled;
+        _compactToastSeconds = s.CompactToastSeconds;
         _glowSeconds = s.GlowSeconds;
 
         // Apps from history plus apps that only exist in rules (history may have been cleared)
@@ -56,6 +58,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string OpacityText => $"{Math.Round(Opacity * 100)}%";
     public string RetentionText => $"{RetentionDays} ngày";
     public string GlowText => $"{GlowSeconds.ToString("0.#", CultureInfo.InvariantCulture)} giây";
+    public string CompactToastText => $"{CompactToastSeconds.ToString("0.#", CultureInfo.InvariantCulture)} giây";
+
+    partial void OnCompactToastSecondsChanged(double value)
+    {
+        _settings.Current.CompactToastSeconds = value; // persisted in Commit()
+        OnPropertyChanged(nameof(CompactToastText));
+    }
 
     partial void OnCompactToastEnabledChanged(bool value)
     {
@@ -128,6 +137,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.Current.Opacity = Opacity;
         _settings.Current.RetentionDays = RetentionDays;
         _settings.Current.GlowSeconds = GlowSeconds;
+        _settings.Current.CompactToastSeconds = CompactToastSeconds;
         _settings.Save();
     }
 

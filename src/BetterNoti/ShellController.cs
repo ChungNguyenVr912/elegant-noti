@@ -15,7 +15,6 @@ namespace BetterNoti;
 public sealed class ShellController
 {
     private const double ShadowMargin = 10;
-    private const double ToastSeconds = 4;
 
     private readonly SettingsService _settings;
     private readonly HistoryStore _store;
@@ -65,7 +64,8 @@ public sealed class ShellController
         if (!Compact.IsVisible) return;
 
         Compact.Celebrate(seconds);
-        if (_settings.Current.CompactToastEnabled) Toast.ShowNotification(n, ToastSeconds);
+        if (_settings.Current.CompactToastEnabled)
+            Toast.ShowNotification(n, Math.Clamp(_settings.Current.CompactToastSeconds, 1, 15));
     }
 
     public bool AlwaysOnTop => _settings.Current.AlwaysOnTop;

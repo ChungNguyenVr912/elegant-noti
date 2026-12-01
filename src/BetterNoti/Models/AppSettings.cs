@@ -19,6 +19,9 @@ public sealed class AppSettings
     /// <summary>Show a drop-down toast under the compact window for new notifications.</summary>
     public bool CompactToastEnabled { get; set; } = true;
 
+    /// <summary>How long the compact drop-down toast stays visible.</summary>
+    public double CompactToastSeconds { get; set; } = 4;
+
     /// <summary>How long the glowing border beam runs after a new notification.</summary>
     /// <remarks>Serialized as "WaveSeconds" to keep values saved by older versions.</remarks>
     [JsonPropertyName("WaveSeconds")]

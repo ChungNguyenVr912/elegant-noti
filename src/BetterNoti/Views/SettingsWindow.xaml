@@ -66,6 +66,14 @@
                                            Text="Cửa sổ sẽ không nhận chuột, chuột đi xuyên qua xuống ứng dụng bên dưới. Nhấn Ctrl+Alt+N để tắt."/>
                                 <CheckBox Content="Hiện thông báo trượt xuống ở chế độ thu gọn" Margin="0,16,0,0"
                                           IsChecked="{Binding CompactToastEnabled}"/>
+                                <Grid Margin="28,12,0,0" IsEnabled="{Binding CompactToastEnabled}">
+                                    <TextBlock Text="Thời gian hiện thông báo" FontSize="13"/>
+                                    <TextBlock Text="{Binding CompactToastText}" HorizontalAlignment="Right"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                </Grid>
+                                <Slider Minimum="1" Maximum="15" SmallChange="0.5" LargeChange="1" TickFrequency="0.5"
+                                        IsSnapToTickEnabled="True" Margin="28,6,0,0" Value="{Binding CompactToastSeconds}"
+                                        IsEnabled="{Binding CompactToastEnabled}"/>
                                 <Grid Margin="0,16,0,0">
                                     <TextBlock Text="Thời gian hiệu ứng viền sáng" FontSize="13"/>
                                     <TextBlock Text="{Binding GlowText}" HorizontalAlignment="Right"
