@@ -29,8 +29,8 @@ public sealed class GlowBorder : Grid
         set => SetValue(CornerRadiusProperty, value);
     }
 
-    private readonly Rectangle _halo = new() { StrokeThickness = 4, Effect = new BlurEffect { Radius = 6 } };
-    private readonly Rectangle _core = new() { StrokeThickness = 1.5 };
+    private readonly Rectangle _halo = new() { StrokeThickness = 2, Effect = new BlurEffect { Radius = 3 } };
+    private readonly Rectangle _core = new() { StrokeThickness = 1 };
 
     public GlowBorder()
     {
@@ -57,8 +57,10 @@ public sealed class GlowBorder : Grid
 
         // Taken at play time so the colour follows the current theme.
         var c = (TryFindResource("Badge") as SolidColorBrush)?.Color ?? Color.FromRgb(0xFF, 0x4D, 0x6A);
-        _halo.Stroke = new SolidColorBrush(Color.FromArgb(220, c.R, c.G, c.B));
-        _core.Stroke = new SolidColorBrush(Blend(c, Colors.White, 0.45)); // brighter centre line
+        _halo.Stroke = new SolidColorBrush(c);
+        // Brighter centre line: a touch of white only on dark backgrounds; on light ones
+        // the pure colour gives the strongest contrast.
+        _core.Stroke = new SolidColorBrush(IsDarkBackground() ? Blend(c, Colors.White, 0.25) : c);
 
         var total = TimeSpan.FromSeconds(Math.Max(seconds, 1));
         StartBeam(_halo, total);
@@ -94,6 +96,13 @@ public sealed class GlowBorder : Grid
             FillBehavior = FillBehavior.Stop,
         };
         r.BeginAnimation(Shape.StrokeDashOffsetProperty, run);
+    }
+
+    private bool IsDarkBackground()
+    {
+        if (TryFindResource("WindowBg") is not SolidColorBrush bg) return true;
+        var c = bg.Color;
+        return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B < 128;
     }
 
     private static Color Blend(Color a, Color b, double amount) => Color.FromRgb(
