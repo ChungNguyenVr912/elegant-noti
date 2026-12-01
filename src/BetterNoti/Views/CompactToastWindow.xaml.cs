@@ -21,7 +21,6 @@ public partial class CompactToastWindow : Window
     private const double Gap = 6;
 
     private readonly DispatcherTimer _timer = new();
-    private readonly Storyboard _progress = new();
     private TimeSpan _remaining;
     private DateTime _startedAt;
     private bool _above;
@@ -39,11 +38,6 @@ public partial class CompactToastWindow : Window
         SourceInitialized += (_, _) => NativeMethods.SetToolWindow(new WindowInteropHelper(this).Handle);
 
         _timer.Tick += (_, _) => HideAnimated();
-
-        var bar = new DoubleAnimation(1, 0, Duration.Automatic);
-        Storyboard.SetTarget(bar, Progress);
-        Storyboard.SetTargetProperty(bar, new PropertyPath("(UIElement.RenderTransform).(ScaleTransform.ScaleX)"));
-        _progress.Children.Add(bar);
     }
 
     public void ShowNotification(NotificationViewModel n, double seconds)
@@ -56,9 +50,6 @@ public partial class CompactToastWindow : Window
         UpdateLayout();
         Reposition();
         AnimateIn();
-
-        ((DoubleAnimation)_progress.Children[0]).Duration = new Duration(_remaining);
-        _progress.Begin(this, true);
         RestartTimer();
     }
 
@@ -81,7 +72,6 @@ public partial class CompactToastWindow : Window
     public void HideNow()
     {
         _timer.Stop();
-        _progress.Stop(this);
         _hiding = false;
         Hide();
     }
@@ -126,13 +116,11 @@ public partial class CompactToastWindow : Window
         _timer.Stop();
         _remaining -= DateTime.UtcNow - _startedAt;
         if (_remaining < TimeSpan.FromMilliseconds(300)) _remaining = TimeSpan.FromMilliseconds(300);
-        _progress.Pause(this);
     }
 
     private void Root_MouseLeave(object sender, MouseEventArgs e)
     {
         if (_hiding || !IsVisible || _timer.IsEnabled) return;
-        _progress.Resume(this);
         RestartTimer();
     }
 

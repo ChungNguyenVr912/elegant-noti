@@ -15,7 +15,7 @@ namespace BetterNoti;
 public sealed class ShellController
 {
     private const double ShadowMargin = 10;
-    private const double ToastSeconds = 2;
+    private const double ToastSeconds = 4;
 
     private readonly SettingsService _settings;
     private readonly HistoryStore _store;
