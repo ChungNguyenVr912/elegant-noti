@@ -67,12 +67,12 @@
                                 <CheckBox Content="Hiện thông báo trượt xuống ở chế độ thu gọn" Margin="0,16,0,0"
                                           IsChecked="{Binding CompactToastEnabled}"/>
                                 <Grid Margin="0,16,0,0">
-                                    <TextBlock Text="Thời gian sóng chạy (chế độ thu gọn)" FontSize="13"/>
-                                    <TextBlock Text="{Binding WaveText}" HorizontalAlignment="Right"
+                                    <TextBlock Text="Thời gian hiệu ứng viền sáng" FontSize="13"/>
+                                    <TextBlock Text="{Binding GlowText}" HorizontalAlignment="Right"
                                                Foreground="{DynamicResource TextSecondary}"/>
                                 </Grid>
                                 <Slider Minimum="1" Maximum="30" SmallChange="1" LargeChange="5" TickFrequency="1"
-                                        IsSnapToTickEnabled="True" Margin="0,6,0,0" Value="{Binding WaveSeconds}"/>
+                                        IsSnapToTickEnabled="True" Margin="0,6,0,0" Value="{Binding GlowSeconds}"/>
                             </StackPanel>
                         </Border>
 

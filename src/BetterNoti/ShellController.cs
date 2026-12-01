@@ -52,12 +52,19 @@ public sealed class ShellController
         vm.NewArrived += OnNewArrived;
     }
 
-    /// <summary>Compact mode arrival feedback: badge ripple + drop-down toast.</summary>
+    /// <summary>Arrival feedback: glowing border beam (both modes) + drop-down toast in compact mode.</summary>
     private void OnNewArrived(NotificationViewModel n)
     {
-        if (!IsCompact || !Compact.IsVisible) return;
+        double seconds = Math.Clamp(_settings.Current.GlowSeconds, 1, 30);
 
-        Compact.Celebrate(Math.Clamp(_settings.Current.WaveSeconds, 1, 30));
+        if (!IsCompact)
+        {
+            Main.Celebrate(seconds); // no-op when hidden
+            return;
+        }
+        if (!Compact.IsVisible) return;
+
+        Compact.Celebrate(seconds);
         if (_settings.Current.CompactToastEnabled) Toast.ShowNotification(n, ToastSeconds);
     }
 

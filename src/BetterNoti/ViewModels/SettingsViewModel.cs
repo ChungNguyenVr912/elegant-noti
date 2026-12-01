@@ -26,7 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _retentionDays;
     [ObservableProperty] private string _theme;
     [ObservableProperty] private bool _compactToastEnabled;
-    [ObservableProperty] private double _waveSeconds;
+    [ObservableProperty] private double _glowSeconds;
 
     public SettingsViewModel(SettingsService settings, HistoryStore store, ShellController shell)
     {
@@ -41,7 +41,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _retentionDays = s.RetentionDays;
         _theme = s.Theme;
         _compactToastEnabled = s.CompactToastEnabled;
-        _waveSeconds = s.WaveSeconds;
+        _glowSeconds = s.GlowSeconds;
 
         // Apps from history plus apps that only exist in rules (history may have been cleared)
         var apps = store.GetApps();
@@ -55,7 +55,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string OpacityText => $"{Math.Round(Opacity * 100)}%";
     public string RetentionText => $"{RetentionDays} ngày";
-    public string WaveText => $"{WaveSeconds.ToString("0.#", CultureInfo.InvariantCulture)} giây";
+    public string GlowText => $"{GlowSeconds.ToString("0.#", CultureInfo.InvariantCulture)} giây";
 
     partial void OnCompactToastEnabledChanged(bool value)
     {
@@ -63,10 +63,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.Save();
     }
 
-    partial void OnWaveSecondsChanged(double value)
+    partial void OnGlowSecondsChanged(double value)
     {
-        _settings.Current.WaveSeconds = value; // persisted in Commit()
-        OnPropertyChanged(nameof(WaveText));
+        _settings.Current.GlowSeconds = value; // persisted in Commit()
+        OnPropertyChanged(nameof(GlowText));
     }
 
     public bool IsThemeSystem { get => Theme == "System"; set { if (value) Theme = "System"; } }
@@ -127,7 +127,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _settings.Current.Opacity = Opacity;
         _settings.Current.RetentionDays = RetentionDays;
-        _settings.Current.WaveSeconds = WaveSeconds;
+        _settings.Current.GlowSeconds = GlowSeconds;
         _settings.Save();
     }
 

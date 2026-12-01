@@ -28,6 +28,12 @@ public partial class MainWindow : Window
         PinButton.Content = on ? "" : ""; // Pinned / Pin
     }
 
+    /// <summary>Arrival feedback in full mode: glowing border beam.</summary>
+    public void Celebrate(double seconds)
+    {
+        if (IsVisible) Glow.Play(seconds);
+    }
+
     public void SetUnreadOverlay(int count)
     {
         Title = count > 0 ? $"({count}) BetterNoti" : "BetterNoti";
