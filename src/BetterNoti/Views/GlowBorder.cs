@@ -17,7 +17,7 @@ namespace BetterNoti.Views;
 public sealed class GlowBorder : Grid
 {
     private const double StreakFraction = 0.18;  // streak length relative to the perimeter
-    private const double HalfLapSeconds = 1.0;   // time for a streak to travel half the border
+    private const double HalfLapSeconds = 1.4;   // time for a streak to travel half the border
 
     public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register(
         nameof(CornerRadius), typeof(double), typeof(GlowBorder),
