@@ -19,6 +19,54 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
 
+    /// <summary>Background colour presets; Hex == null is the theme default.</summary>
+    public ObservableCollection<ColorSwatchViewModel> Swatches { get; } = new()
+    {
+        new(null, "Mặc định (theo theme)"),
+        new("#1F2228", "Graphite"), new("#141B2D", "Midnight"), new("#15241D", "Forest"),
+        new("#2A1520", "Wine"), new("#2B303B", "Slate"),
+        new("#F3EEE4", "Sand"), new("#E6F4EE", "Mint"), new("#E7F0FB", "Sky"), new("#EFEAF8", "Lavender"),
+    };
+
+    [ObservableProperty] private string _customHex = "";
+    [ObservableProperty] private bool _customHexInvalid;
+
+    [RelayCommand]
+    private void SelectColor(string? hex) => ApplyBackground(hex);
+
+    partial void OnCustomHexChanged(string value)
+    {
+        if (_syncingHex) return;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            CustomHexInvalid = false;
+            return;
+        }
+        var color = App.ParseColor(value);
+        CustomHexInvalid = color == null;
+        if (color is { } c) ApplyBackground($"#{c.R:X2}{c.G:X2}{c.B:X2}", updateText: false);
+    }
+
+    private bool _syncingHex;
+
+    private void ApplyBackground(string? hex, bool updateText = true)
+    {
+        _settings.Current.BackgroundColor = hex;
+        _settings.Save();
+        App.Current.SetCustomBackground(App.ParseColor(hex));
+
+        foreach (var s in Swatches)
+            s.IsSelected = string.Equals(s.Hex, hex, StringComparison.OrdinalIgnoreCase);
+
+        if (updateText)
+        {
+            _syncingHex = true;
+            CustomHex = hex ?? "";
+            CustomHexInvalid = false;
+            _syncingHex = false;
+        }
+    }
+
     [ObservableProperty] private double _opacity;
     [ObservableProperty] private bool _opacityBackgroundOnly;
     [ObservableProperty] private bool _alwaysOnTop;
@@ -46,6 +94,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _compactToastEnabled = s.CompactToastEnabled;
         _compactToastSeconds = s.CompactToastSeconds;
         _glowSeconds = s.GlowSeconds;
+        _customHex = s.BackgroundColor ?? "";
+        foreach (var sw in Swatches)
+            sw.IsSelected = string.Equals(sw.Hex, s.BackgroundColor, StringComparison.OrdinalIgnoreCase);
 
         // Apps from history plus apps that only exist in rules (history may have been cleared)
         var apps = store.GetApps();
@@ -169,6 +220,38 @@ public sealed partial class SettingsViewModel : ObservableObject
             Log.Write(ex, "OpenDataFolder");
         }
     }
+}
+
+public sealed partial class ColorSwatchViewModel : ObservableObject
+{
+    public ColorSwatchViewModel(string? hex, string label)
+    {
+        Hex = hex;
+        Label = label;
+        if (App.ParseColor(hex) is { } c)
+        {
+            var solid = new SolidColorBrush(c);
+            solid.Freeze();
+            Brush = solid;
+        }
+        else
+        {
+            // "Theme default": half light / half dark.
+            var split = new LinearGradientBrush(new GradientStopCollection
+            {
+                new GradientStop(Color.FromRgb(0xF4, 0xF5, 0xF8), 0), new GradientStop(Color.FromRgb(0xF4, 0xF5, 0xF8), 0.5),
+                new GradientStop(Color.FromRgb(0x1B, 0x1B, 0x21), 0.5), new GradientStop(Color.FromRgb(0x1B, 0x1B, 0x21), 1),
+            }, new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
+            split.Freeze();
+            Brush = split;
+        }
+    }
+
+    public string? Hex { get; }
+    public string Label { get; }
+    public Brush Brush { get; }
+
+    [ObservableProperty] private bool _isSelected;
 }
 
 public sealed partial class AppRuleViewModel : ObservableObject

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -67,6 +68,7 @@ public partial class App : Application
 
         AppPaths.Ensure();
         _settings = new SettingsService(AppPaths.SettingsPath);
+        _customBg = ParseColor(_settings.Current.BackgroundColor);
         ApplyTheme(_settings.Current.Theme);
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
@@ -148,39 +150,69 @@ public partial class App : Application
 
     public void ApplyTheme(string theme)
     {
-        bool dark = theme switch
-        {
-            "Dark" => true,
-            "Light" => false,
-            _ => SystemUsesDarkTheme(),
-        };
+        // A custom background picks the text palette by luminance so text stays readable.
+        bool dark = _customBg is { } bg
+            ? Luminance(bg) < 0.5
+            : theme switch
+            {
+                "Dark" => true,
+                "Light" => false,
+                _ => SystemUsesDarkTheme(),
+            };
 
         var dict = new ResourceDictionary
         {
             Source = new Uri($"pack://application:,,,/Themes/{(dark ? "Dark" : "Light")}.xaml"),
         };
         Resources.MergedDictionaries[0] = dict;
-        ApplySurfaceOpacity(_surfaceAlpha); // overrides are built from the theme's brushes
+        ApplySurfaces(); // overrides are built from the theme's brushes
     }
 
-    private static readonly string[] CardSurfaceKeys = { "CardBg", "CardHoverBg", "InputBg" };
+    private static readonly string[] SurfaceKeys = { "WindowBg", "CardBg", "CardHoverBg", "InputBg" };
     private double _surfaceAlpha = 1;
+    private Color? _customBg;
 
-    /// <summary>
-    /// "Background only" transparency: overrides the theme's surface brushes at the top level
-    /// of Application.Resources (which wins over merged dictionaries) with alpha-reduced copies,
-    /// so text and icons stay opaque. <paramref name="alpha"/> &gt;= 1 restores the theme brushes.
-    /// </summary>
+    /// <summary>"Background only" transparency (alpha &gt;= 1 = opaque surfaces).</summary>
     public void ApplySurfaceOpacity(double alpha)
     {
         _surfaceAlpha = Math.Clamp(alpha, 0, 1);
-        var theme = Resources.MergedDictionaries[0];
+        ApplySurfaces();
+    }
 
-        if (_surfaceAlpha >= 1)
+    /// <summary>Custom background colour; <c>null</c> = the theme's own colours.</summary>
+    public void SetCustomBackground(Color? color)
+    {
+        _customBg = color is { } c ? Color.FromRgb(c.R, c.G, c.B) : null;
+        ApplyTheme(_settings?.Current.Theme ?? "System");
+    }
+
+    /// <summary>
+    /// Overrides the surface brushes at the top level of Application.Resources (which wins
+    /// over merged dictionaries) with the custom colour and/or alpha-reduced copies, so text
+    /// and icons stay opaque. Without custom colour and transparency, the theme brushes are used.
+    /// </summary>
+    private void ApplySurfaces()
+    {
+        if (_customBg == null && _surfaceAlpha >= 1)
         {
-            Resources.Remove("WindowBg");
-            foreach (var key in CardSurfaceKeys) Resources.Remove(key);
+            foreach (var key in SurfaceKeys) Resources.Remove(key);
             return;
+        }
+
+        var theme = Resources.MergedDictionaries[0];
+        var baseColors = new Dictionary<string, Color>();
+        if (_customBg is { } b)
+        {
+            bool dark = Luminance(b) < 0.5;
+            baseColors["WindowBg"] = b;
+            baseColors["CardBg"] = dark ? Blend(b, Colors.White, 0.07) : Blend(b, Colors.White, 0.6);
+            baseColors["CardHoverBg"] = dark ? Blend(b, Colors.White, 0.11) : Blend(b, Colors.White, 0.4);
+            baseColors["InputBg"] = dark ? Blend(b, Colors.White, 0.09) : Blend(b, Colors.Black, 0.06);
+        }
+        else
+        {
+            foreach (var key in SurfaceKeys)
+                if (theme[key] is SolidColorBrush brush) baseColors[key] = brush.Color;
         }
 
         // Every window paints WindowBg twice (shadow layer + content layer); use a per-layer
@@ -189,18 +221,36 @@ public partial class App : Application
         // Cards / inputs stay a bit more opaque so their text remains readable.
         double cardFactor = _surfaceAlpha + (1 - _surfaceAlpha) * 0.4;
 
-        SetFaded("WindowBg", windowFactor);
-        foreach (var key in CardSurfaceKeys) SetFaded(key, cardFactor);
-
-        void SetFaded(string key, double factor)
+        foreach (var (key, c) in baseColors)
         {
-            if (theme[key] is not SolidColorBrush brush) return;
-            var c = brush.Color;
-            var faded = new SolidColorBrush(Color.FromArgb((byte)Math.Round(c.A * factor), c.R, c.G, c.B));
-            faded.Freeze();
-            Resources[key] = faded;
+            double factor = key == "WindowBg" ? windowFactor : cardFactor;
+            var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(c.A * factor), c.R, c.G, c.B));
+            brush.Freeze();
+            Resources[key] = brush;
         }
     }
+
+    /// <summary>Parses "#RRGGBB"; returns null for empty or invalid input.</summary>
+    public static Color? ParseColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        hex = hex.Trim();
+        if (!hex.StartsWith('#')) hex = "#" + hex;
+        if (hex.Length != 7) return null;
+        try
+        {
+            return (Color)ColorConverter.ConvertFromString(hex);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static double Luminance(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+
+    private static Color Blend(Color a, Color b, double t) => Color.FromRgb(
+        (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
     private static bool SystemUsesDarkTheme()
     {
