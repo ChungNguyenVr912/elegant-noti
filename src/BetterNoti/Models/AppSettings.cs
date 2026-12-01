@@ -28,7 +28,7 @@ public sealed class AppSettings
     /// <summary>How long the glowing border beam runs after a new notification.</summary>
     /// <remarks>Serialized as "WaveSeconds" to keep values saved by older versions.</remarks>
     [JsonPropertyName("WaveSeconds")]
-    public double GlowSeconds { get; set; } = 2;
+    public double GlowSeconds { get; set; } = 10;
 
     public bool GroupByApp { get; set; }
     public bool UnreadOnly { get; set; }
