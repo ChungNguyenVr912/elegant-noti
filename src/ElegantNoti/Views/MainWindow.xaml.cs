@@ -34,12 +34,9 @@ public partial class MainWindow : Window
         if (IsVisible) Glow.Play(seconds);
     }
 
-    public void SetUnreadOverlay(int count)
-    {
+    /// <summary>The app lives in the tray only (no taskbar button), so the count goes in the title.</summary>
+    public void SetUnreadTitle(int count) =>
         Title = count > 0 ? $"({count}) ElegantNoti" : "ElegantNoti";
-        if (TaskbarItemInfo != null)
-            TaskbarItemInfo.Overlay = count > 0 ? BadgeRenderer.Create(count) : null;
-    }
 
     private void Pin_Click(object sender, RoutedEventArgs e) => _shell.SetTopmost(PinButton.IsChecked == true);
 
@@ -47,7 +44,8 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e) => _shell.OpenSettings();
 
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    // No taskbar button: a real minimize would leave the window unreachable, so hide to the tray.
+    private void Minimize_Click(object sender, RoutedEventArgs e) => _shell.HideAll();
 
     private void Close_Click(object sender, RoutedEventArgs e) => _shell.HideAll();
 

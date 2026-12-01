@@ -140,7 +140,7 @@ public partial class App : Application
     {
         int count = _vm?.UnreadCount ?? 0;
         _tray?.SetUnread(count);
-        _shell?.Main.SetUnreadOverlay(count);
+        _shell?.Main.SetUnreadTitle(count);
     }
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)

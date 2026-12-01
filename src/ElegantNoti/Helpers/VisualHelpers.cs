@@ -93,28 +93,3 @@ public static class IconCache
         return image;
     }
 }
-
-/// <summary>Renders the red unread-count badge used for the taskbar overlay.</summary>
-public static class BadgeRenderer
-{
-    public static ImageSource Create(int count)
-    {
-        var text = count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
-        double fontSize = text.Length switch { 1 => 20, 2 => 16, _ => 12 };
-
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0xFF, 0x4D, 0x6A)), null, new Point(16, 16), 16, 16);
-            var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
-                fontSize, Brushes.White, 1.0);
-            dc.DrawText(ft, new Point(16 - ft.Width / 2, 16 - ft.Height / 2));
-        }
-
-        var rtb = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(visual);
-        rtb.Freeze();
-        return rtb;
-    }
-}

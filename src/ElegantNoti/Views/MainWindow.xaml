@@ -4,7 +4,7 @@
         xmlns:views="clr-namespace:ElegantNoti.Views"
         Title="ElegantNoti" Width="420" Height="660" MinWidth="340" MinHeight="320"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="CanResize"
-        Icon="/Assets/app.ico" UseLayoutRounding="True"
+        Icon="/Assets/app.ico" UseLayoutRounding="True" ShowInTaskbar="False"
         FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextPrimary}">
 
     <WindowChrome.WindowChrome>
@@ -12,9 +12,6 @@
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
-    <Window.TaskbarItemInfo>
-        <TaskbarItemInfo/>
-    </Window.TaskbarItemInfo>
 
     <Window.Resources>
         <!-- One notification card -->
@@ -211,7 +208,7 @@
                                       ToolTip="Luôn nổi trên cùng" Click="Pin_Click"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE73F;" ToolTip="Chế độ thu gọn" Click="Compact_Click"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Cài đặt" Click="Settings_Click"/>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE921;" ToolTip="Thu nhỏ" Click="Minimize_Click"/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE921;" ToolTip="Thu nhỏ xuống khay hệ thống" Click="Minimize_Click"/>
                         <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" ToolTip="Ẩn xuống khay hệ thống" Click="Close_Click"/>
                     </StackPanel>
                 </Grid>
