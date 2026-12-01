@@ -232,6 +232,41 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
+
+                        <!-- About (values from the assembly metadata in ElegantNoti.csproj) -->
+                        <TextBlock Text="GIỚI THIỆU" Style="{StaticResource SectionTitle}"/>
+                        <Border Style="{StaticResource SectionCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <!-- Vector app icon, same as the compact badge -->
+                                <Border Width="44" Height="44" CornerRadius="11" VerticalAlignment="Top">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#FF5B7CFF" Offset="0"/>
+                                            <GradientStop Color="#FF9B5CF6" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding AboutTitle}" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding AboutVersion}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Bottom"
+                                                   Foreground="{DynamicResource TextTertiary}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding AboutDescription}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding AboutAuthor}" FontSize="12.5" Margin="0,8,0,0"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding AboutCopyright}" FontSize="12" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextTertiary}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

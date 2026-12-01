@@ -37,6 +37,11 @@ The app uses `UserNotificationListener`. If it shows "Chưa có quyền đọc t
 ./scripts/send-test-toast.ps1 -Title "Hello" -Body "Test body"
 ```
 
+## Metadata
+Author/vendor, copyright, description and version are set in `src/ElegantNoti/ElegantNoti.csproj`
+(`Company`, `Authors`, `Copyright`, `Description`, `Version`). They appear in the exe's
+Properties → Details and in Settings → Giới thiệu (read at runtime by `Helpers/AppInfo.cs`).
+
 ## Notes
 - Unpackaged apps cannot subscribe to `NotificationChanged`, so the listener polls every 1.5 s.
 - Windows still shows its own toast banners. To keep only ElegantNoti, turn off banners per app in Windows Settings (the notifications still reach Action Center, so ElegantNoti still sees them).

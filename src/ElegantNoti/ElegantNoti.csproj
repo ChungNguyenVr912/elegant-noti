@@ -18,8 +18,15 @@
     <Version>1.0.0</Version>
     <!-- Framework-dependent build also runs on newer Desktop Runtimes (e.g. .NET 9) -->
     <RollForward>Major</RollForward>
+    <!-- App metadata: shown in the exe's Properties > Details and in Settings > About -->
     <Product>ElegantNoti</Product>
+    <AssemblyTitle>ElegantNoti</AssemblyTitle>
+    <Company>CnvDev</Company>
+    <Authors>CnvDev</Authors>
+    <Copyright>© 2026 CnvDev</Copyright>
     <Description>A friendlier viewer for Windows notifications</Description>
+    <!-- Keep "Product version" as plain 1.0.0 (no "+<git commit>" suffix) -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <!-- Single-file publish settings (used by scripts/publish.ps1) -->

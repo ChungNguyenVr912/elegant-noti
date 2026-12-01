@@ -90,6 +90,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         shell.StateChanged += SyncFromShell;
     }
 
+    // About section (values come from the assembly metadata defined in the .csproj)
+    public string AboutTitle => AppInfo.Product;
+    public string AboutVersion => $"Phiên bản {AppInfo.Version}";
+    public string AboutDescription => AppInfo.Description;
+    public string AboutAuthor => $"Tác giả: {AppInfo.Company}";
+    public string AboutCopyright => AppInfo.Copyright;
+
     public string OpacityText => $"{Math.Round(Opacity * 100)}%";
     public string RetentionText => $"{RetentionDays} ngày";
     public string GlowText => $"{GlowSeconds.ToString("0.#", CultureInfo.InvariantCulture)} giây";
