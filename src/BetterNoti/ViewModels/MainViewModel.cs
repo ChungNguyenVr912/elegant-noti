@@ -89,14 +89,24 @@ public sealed partial class MainViewModel : ObservableObject
         if (announce) NewArrived?.Invoke(vm);
     }
 
-    private static void MarkNewBriefly(NotificationViewModel vm)
+    private void MarkNewBriefly(NotificationViewModel vm)
     {
         vm.IsNew = true;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        vm.IsHighlighted = true;
+
+        // Slide-in flag: short, so re-realized containers don't replay the animation.
+        After(TimeSpan.FromSeconds(1), () => vm.IsNew = false);
+        // Highlight lasts as long as the glow effect.
+        After(TimeSpan.FromSeconds(Math.Clamp(_settings.Current.GlowSeconds, 1, 30)), () => vm.IsHighlighted = false);
+    }
+
+    private static void After(TimeSpan delay, Action action)
+    {
+        var timer = new DispatcherTimer { Interval = delay };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            vm.IsNew = false; // prevents replaying the animation when the card is re-realized
+            action();
         };
         timer.Start();
     }
@@ -168,6 +178,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (item == null) return;
         if (!item.IsRead) SetRead(item, true);
+        item.IsHighlighted = false; // seen: drop the arrival highlight
         item.IsExpanded = !item.IsExpanded;
     }
 

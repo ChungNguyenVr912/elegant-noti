@@ -30,6 +30,9 @@
                                   CommandParameter="{Binding}"/>
                 </Border.InputBindings>
                 <Grid>
+                    <!-- Arrival highlight: accent tint + accent outline, faded in/out by IsHighlighted -->
+                    <Border x:Name="NewHighlight" Margin="-1" CornerRadius="10" IsHitTestVisible="False" Opacity="0"
+                            Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="1.5"/>
                     <!-- Unread accent bar -->
                     <Border x:Name="UnreadBar" Width="3" HorizontalAlignment="Left" Margin="0,12" CornerRadius="0,2,2,0"
                             Background="{DynamicResource Accent}" Visibility="Collapsed"/>
@@ -90,6 +93,25 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
+                <!-- New arrival: highlight for a while (duration driven by the view model) -->
+                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="NewHighlight" Storyboard.TargetProperty="Opacity"
+                                                 To="1" Duration="0:0:0.25"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="NewHighlight" Storyboard.TargetProperty="Opacity"
+                                                 To="0" Duration="0:0:0.8"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
                 <!-- New arrival: slide in from the left -->
                 <DataTrigger Binding="{Binding IsNew}" Value="True">
                     <DataTrigger.EnterActions>

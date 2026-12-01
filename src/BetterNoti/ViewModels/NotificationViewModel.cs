@@ -41,6 +41,10 @@ public sealed partial class NotificationViewModel : ObservableObject
     [ObservableProperty]
     private bool _isNew;
 
+    /// <summary>True for a while after arrival; drives the card highlight in full mode.</summary>
+    [ObservableProperty]
+    private bool _isHighlighted;
+
     partial void OnIsReadChanged(bool value) => Record.IsRead = value;
 
     public void RefreshTime() => OnPropertyChanged(nameof(TimeAgo));
