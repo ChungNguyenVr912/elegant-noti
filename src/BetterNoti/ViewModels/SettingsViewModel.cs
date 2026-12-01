@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
 
     [ObservableProperty] private double _opacity;
+    [ObservableProperty] private bool _opacityBackgroundOnly;
     [ObservableProperty] private bool _alwaysOnTop;
     [ObservableProperty] private bool _clickThrough;
     [ObservableProperty] private bool _startWithWindows;
@@ -36,6 +37,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         var s = settings.Current;
         _opacity = s.Opacity;
+        _opacityBackgroundOnly = s.OpacityBackgroundOnly;
         _alwaysOnTop = s.AlwaysOnTop;
         _clickThrough = s.ClickThrough;
         _startWithWindows = AutostartService.IsEnabled();
@@ -96,6 +98,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _shell.SetOpacity(value, persist: false);
         OnPropertyChanged(nameof(OpacityText));
+    }
+
+    public bool IsOpacityWhole { get => !OpacityBackgroundOnly; set { if (value) OpacityBackgroundOnly = false; } }
+    public bool IsOpacityBackground { get => OpacityBackgroundOnly; set { if (value) OpacityBackgroundOnly = true; } }
+    public double OpacityMinimum => _shell.OpacityMinimum;
+
+    partial void OnOpacityBackgroundOnlyChanged(bool value)
+    {
+        _shell.SetOpacityBackgroundOnly(value);
+        OnPropertyChanged(nameof(IsOpacityWhole));
+        OnPropertyChanged(nameof(IsOpacityBackground));
+        OnPropertyChanged(nameof(OpacityMinimum));
+        // Switching to whole-window mode may have raised the value to the new minimum.
+        Opacity = _settings.Current.Opacity;
     }
 
     partial void OnAlwaysOnTopChanged(bool value)

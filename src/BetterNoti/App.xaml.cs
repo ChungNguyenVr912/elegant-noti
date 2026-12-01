@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using BetterNoti.Helpers;
 using BetterNoti.Services;
@@ -159,6 +160,46 @@ public partial class App : Application
             Source = new Uri($"pack://application:,,,/Themes/{(dark ? "Dark" : "Light")}.xaml"),
         };
         Resources.MergedDictionaries[0] = dict;
+        ApplySurfaceOpacity(_surfaceAlpha); // overrides are built from the theme's brushes
+    }
+
+    private static readonly string[] CardSurfaceKeys = { "CardBg", "CardHoverBg", "InputBg" };
+    private double _surfaceAlpha = 1;
+
+    /// <summary>
+    /// "Background only" transparency: overrides the theme's surface brushes at the top level
+    /// of Application.Resources (which wins over merged dictionaries) with alpha-reduced copies,
+    /// so text and icons stay opaque. <paramref name="alpha"/> &gt;= 1 restores the theme brushes.
+    /// </summary>
+    public void ApplySurfaceOpacity(double alpha)
+    {
+        _surfaceAlpha = Math.Clamp(alpha, 0, 1);
+        var theme = Resources.MergedDictionaries[0];
+
+        if (_surfaceAlpha >= 1)
+        {
+            Resources.Remove("WindowBg");
+            foreach (var key in CardSurfaceKeys) Resources.Remove(key);
+            return;
+        }
+
+        // Every window paints WindowBg twice (shadow layer + content layer); use a per-layer
+        // alpha whose two stacked layers add up to the requested alpha: 1 - (1 - x)^2 = a.
+        double windowFactor = 1 - Math.Sqrt(1 - _surfaceAlpha);
+        // Cards / inputs stay a bit more opaque so their text remains readable.
+        double cardFactor = _surfaceAlpha + (1 - _surfaceAlpha) * 0.4;
+
+        SetFaded("WindowBg", windowFactor);
+        foreach (var key in CardSurfaceKeys) SetFaded(key, cardFactor);
+
+        void SetFaded(string key, double factor)
+        {
+            if (theme[key] is not SolidColorBrush brush) return;
+            var c = brush.Color;
+            var faded = new SolidColorBrush(Color.FromArgb((byte)Math.Round(c.A * factor), c.R, c.G, c.B));
+            faded.Freeze();
+            Resources[key] = faded;
+        }
     }
 
     private static bool SystemUsesDarkTheme()

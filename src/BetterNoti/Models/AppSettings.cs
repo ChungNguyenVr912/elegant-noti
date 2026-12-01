@@ -8,6 +8,9 @@ public sealed class AppSettings
 {
     public bool AlwaysOnTop { get; set; }
     public double Opacity { get; set; } = 1.0;
+
+    /// <summary>When true, Opacity fades only backgrounds; text and icons stay opaque.</summary>
+    public bool OpacityBackgroundOnly { get; set; }
     public bool CompactMode { get; set; }
     public bool ClickThrough { get; set; }
     public bool StartWithWindows { get; set; }

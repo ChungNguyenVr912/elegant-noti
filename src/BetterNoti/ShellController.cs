@@ -81,9 +81,9 @@ public sealed class ShellController
         foreach (var w in new Window[] { Main, Compact, Toast })
         {
             w.Topmost = AlwaysOnTop;
-            w.Opacity = Clamp(_settings.Current.Opacity);
             new WindowInteropHelper(w).EnsureHandle();
         }
+        ApplyOpacity();
         Toast.Topmost = true; // a toast should always be seen
         NativeMethods.SetToolWindow(new WindowInteropHelper(Compact).Handle);
         ApplyClickThrough();
@@ -149,14 +149,40 @@ public sealed class ShellController
         StateChanged?.Invoke();
     }
 
+    public bool OpacityBackgroundOnly => _settings.Current.OpacityBackgroundOnly;
+
+    /// <summary>Lowest allowed opacity: content stays readable when only the background fades.</summary>
+    public double OpacityMinimum => OpacityBackgroundOnly ? 0.1 : 0.3;
+
     public void SetOpacity(double value, bool persist)
     {
-        value = Clamp(value);
         _settings.Current.Opacity = value;
-        Main.Opacity = value;
-        Toast.Opacity = value;
-        Compact.Opacity = value;
+        ApplyOpacity();
         if (persist) _settings.Save();
+    }
+
+    public void SetOpacityBackgroundOnly(bool on)
+    {
+        _settings.Current.OpacityBackgroundOnly = on;
+        ApplyOpacity();
+        _settings.Save();
+    }
+
+    /// <summary>
+    /// Whole-window mode fades the windows themselves; background-only mode keeps windows
+    /// opaque and fades only the surface brushes (see App.ApplySurfaceOpacity).
+    /// </summary>
+    private void ApplyOpacity()
+    {
+        double value = Math.Clamp(double.IsNaN(_settings.Current.Opacity) ? 1 : _settings.Current.Opacity,
+            OpacityMinimum, 1.0);
+        _settings.Current.Opacity = value;
+
+        double windowOpacity = OpacityBackgroundOnly ? 1 : value;
+        foreach (var w in new Window[] { Main, Compact, Toast })
+            w.Opacity = windowOpacity;
+
+        App.Current.ApplySurfaceOpacity(OpacityBackgroundOnly ? value : 1);
     }
 
     public void SetClickThrough(bool on)
@@ -262,5 +288,4 @@ public sealed class ShellController
         }
     }
 
-    private static double Clamp(double v) => Math.Clamp(double.IsNaN(v) ? 1 : v, 0.3, 1.0);
 }

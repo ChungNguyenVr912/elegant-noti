@@ -51,8 +51,14 @@
                                     <TextBlock Text="Độ trong suốt cửa sổ" FontSize="13"/>
                                     <TextBlock Text="{Binding OpacityText}" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}"/>
                                 </Grid>
-                                <Slider Minimum="0.3" Maximum="1" SmallChange="0.05" LargeChange="0.1" Margin="0,6,0,0"
+                                <Slider Minimum="{Binding OpacityMinimum}" Maximum="1" SmallChange="0.05" LargeChange="0.1" Margin="0,6,0,0"
                                         Value="{Binding Opacity}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="OpacityMode" Content="Cả cửa sổ"
+                                                 IsChecked="{Binding IsOpacityWhole}"/>
+                                    <RadioButton Style="{StaticResource PillRadio}" GroupName="OpacityMode" Content="Chỉ nền" Margin="6,0,0,0"
+                                                 IsChecked="{Binding IsOpacityBackground}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
