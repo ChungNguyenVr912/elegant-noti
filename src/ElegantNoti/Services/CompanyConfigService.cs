@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ElegantNoti.Helpers;
@@ -78,8 +79,8 @@ public sealed class CompanyConfigService
         {
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return;
-            if (root.TryGetProperty("checkAttendanceEndpoint", out _) && root.TryGetProperty("attendanceReminder", out _))
-                return;
+            string[] keys = { "domain", "loginEndpoint", "checkLoginEndpoint", "checkAttendanceEndpoint", "attendanceReminder" };
+            if (keys.All(k => root.TryGetProperty(k, out _))) return;
         }
 
         var config = JsonSerializer.Deserialize<CompanyConfig>(json, ReadOptions);

@@ -7,21 +7,24 @@ namespace ElegantNoti.Models;
 /// <summary>
 /// Company website endpoints, edited by hand in %LOCALAPPDATA%\ElegantNoti\company.json.
 /// Endpoints are paths relative to <see cref="Domain"/> or absolute URLs.
+/// Defaults below are the production values; they seed a new company.json and fill missing keys.
 /// </summary>
 public sealed class CompanyConfig
 {
     [JsonPropertyName("domain")]
-    public string Domain { get; set; } = "";
+    public string Domain { get; set; } = "https://bcs.cathaylife.com.vn";
 
     /// <summary>Page opened in the login window.</summary>
     [JsonPropertyName("loginEndpoint")]
-    public string LoginEndpoint { get; set; } = "";
+    public string LoginEndpoint { get; set; } = "/ui/login";
 
     /// <summary>GET API returning the logged-in employee as JSON; called at startup.</summary>
     [JsonPropertyName("checkLoginEndpoint")]
-    public string CheckLoginEndpoint { get; set; } = "";
+    public string CheckLoginEndpoint { get; set; } = "/servlet/HttpDispatcher/ZZZZ_0100/isLogin";
 
-    /// <summary>GET API answering plain text: "DO_NOT_CHECKIN" when the user has not checked in today.</summary>
+    /// <summary>
+    /// GET API answering {"result":{"result":"DO_NOT_CHECKIN"},…} when the user has not checked in today.
+    /// </summary>
     [JsonPropertyName("checkAttendanceEndpoint")]
     public string CheckAttendanceEndpoint { get; set; } = "/servlet/HttpDispatcher/AKJ0_0100/checkAttendance";
 
