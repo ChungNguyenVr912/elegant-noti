@@ -95,6 +95,7 @@ public partial class App : Application
         _attendance.Changed += SyncAttendance;
         _attendance.ReminderDue += ShowAttendanceReminder;
         _vm.SkipAttendanceRequested += _attendance.SkipToday;
+        _session.SessionChanged += () => Dispatcher.InvokeAsync(SyncHeaderName); // may fire off the UI thread
 
         _vm.PropertyChanged += (_, args) =>
         {
@@ -126,6 +127,12 @@ public partial class App : Application
         _listener = new NotificationListenerService(_store);
         _listener.NotificationArrived += record => Dispatcher.InvokeAsync(() => _vm.AddIncoming(record));
         await StartListenerAsync();
+    }
+
+    private void SyncHeaderName()
+    {
+        var name = _session?.State == LoginState.LoggedIn ? _session.CurrentEmployee?.EmpName : null;
+        _vm!.HeaderName = string.IsNullOrWhiteSpace(name) ? "ElegantNoti" : name.Trim();
     }
 
     /// <summary>Mirrors the check-in state into the main/compact window badge and banner.</summary>

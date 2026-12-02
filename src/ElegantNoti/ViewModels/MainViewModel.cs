@@ -35,6 +35,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _compactHeadline = "Không có thông báo mới";
     [ObservableProperty] private string _compactSubline = "Nhấp đúp để mở danh sách";
 
+    /// <summary>Compact header: logged-in employee name, else the app name.</summary>
+    [ObservableProperty] private string _headerName = "ElegantNoti";
+
     // Company check-in status (set by App from AttendanceService)
     [ObservableProperty] private bool _attendanceKnown;
     [ObservableProperty] private bool _attendanceCheckedIn;
