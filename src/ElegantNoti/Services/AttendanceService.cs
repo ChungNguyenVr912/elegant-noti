@@ -122,7 +122,10 @@ public sealed class AttendanceService
             request.Headers.Accept.ParseAdd("text/plain, */*");
             using var response = await client.SendAsync(request);
             int code = (int)response.StatusCode;
-            var text = (await response.Content.ReadAsStringAsync()).Trim();
+            var raw = await response.Content.ReadAsStringAsync();
+            var text = raw.Trim();
+            ResponseDump.Write("checkAttendance", response, raw);
+            AppendHistory(code, response.Content.Headers.ContentType?.ToString(), raw);
 
             if (code is 401 or 403 or (>= 300 and < 400) || (response.IsSuccessStatusCode && text.StartsWith('<')))
             {
@@ -135,6 +138,12 @@ public sealed class AttendanceService
             {
                 Log.Write($"Check-attendance: HTTP {code}");
                 SetState(AttendanceState.Error, $"HTTP {code}");
+            }
+            else if (text.Trim('"').Length == 0)
+            {
+                // Empty body: format not understood yet, so do not claim "checked in".
+                Log.Write($"Check-attendance: HTTP {code} empty body");
+                SetState(AttendanceState.Error, "phản hồi rỗng (xem responses\\checkAttendance.txt)");
             }
             else
             {
@@ -157,6 +166,26 @@ public sealed class AttendanceService
 
         if (remind && NeedsAttention) ReminderDue?.Invoke();
         return State;
+    }
+
+    /// <summary>One line per call in responses\checkAttendance-history.txt, to see how the answer changes over the day.</summary>
+    private static void AppendHistory(int code, string? contentType, string body)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(ResponseDump.Dir);
+            var path = System.IO.Path.Combine(ResponseDump.Dir, "checkAttendance-history.txt");
+            var file = new System.IO.FileInfo(path);
+            if (file.Exists && file.Length > 512_000) file.Delete();
+            var oneLine = body.Replace("\r", "\\r").Replace("\n", "\\n");
+            if (oneLine.Length > 500) oneLine = oneLine[..500] + "…";
+            System.IO.File.AppendAllText(path,
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\tHTTP {code}\t{contentType ?? "-"}\t[{oneLine}]{Environment.NewLine}");
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex, "AttendanceHistory");
+        }
     }
 
     /// <summary>Short Vietnamese status for the UI.</summary>

@@ -181,6 +181,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async System.Threading.Tasks.Task CheckAttendance() => await _attendance.CheckAsync(remind: false);
 
+    /// <summary>Opens the last raw checkAttendance response (or the responses folder if there is none yet).</summary>
+    [RelayCommand]
+    private void OpenAttendanceResponse()
+    {
+        try
+        {
+            var file = System.IO.Path.Combine(ResponseDump.Dir, "checkAttendance.txt");
+            if (System.IO.File.Exists(file))
+            {
+                Process.Start(new ProcessStartInfo("notepad.exe", $"\"{file}\"") { UseShellExecute = true });
+            }
+            else
+            {
+                System.IO.Directory.CreateDirectory(ResponseDump.Dir);
+                Process.Start(new ProcessStartInfo(ResponseDump.Dir) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex, "OpenAttendanceResponse");
+        }
+    }
+
     [RelayCommand]
     private void ToggleSkipAttendance()
     {

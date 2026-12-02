@@ -188,6 +188,26 @@ public sealed class CompanySessionService
         SessionChanged?.Invoke();
     }
 
+    /// <summary>The server accepted the session again: drop a stale Expired flag.</summary>
+    public void ClearExpired()
+    {
+        lock (_gate)
+        {
+            if (_current is not { Expired: true }) return;
+            Log.Write("Company session valid again");
+            _current = _current with { Expired = false, UpdatedAt = DateTimeOffset.Now };
+            try
+            {
+                Persist(_current);
+            }
+            catch (Exception ex)
+            {
+                Log.Write(ex, "Session.Persist");
+            }
+        }
+        SessionChanged?.Invoke();
+    }
+
     /// <summary>Marks the session as rejected by the server (keeps the values for diagnostics).</summary>
     public void MarkExpired()
     {
@@ -246,16 +266,21 @@ public sealed class CompanySessionService
             int code = (int)response.StatusCode;
             Log.Write($"Check-login: HTTP {code} {checkLoginUri.AbsolutePath}");
 
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
             if (code is 401 or 403 or (>= 300 and < 400))
+            {
+                ResponseDump.Write("check-login-failed", response, body);
                 return Expire($"HTTP {code}");
+            }
 
             if (!response.IsSuccessStatusCode)
             {
+                ResponseDump.Write("check-login-failed", response, body);
                 SetState(LoginState.Error, CurrentEmployee);
                 return (LoginState.Error, $"HTTP {code}");
             }
 
-            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             EmployeeInfo? employee = null;
             try
             {
@@ -265,8 +290,14 @@ public sealed class CompanySessionService
             {
                 // An HTML login page served with 200 means the session is gone.
             }
-            if (employee is not { EmpNo.Length: > 0 }) return Expire("không nhận được thông tin nhân viên");
+            if (employee is not { EmpNo.Length: > 0 })
+            {
+                // Only failed responses are dumped: a successful one holds personal data.
+                ResponseDump.Write("check-login-failed", response, body);
+                return Expire("không nhận được thông tin nhân viên");
+            }
 
+            ClearExpired(); // an earlier failed check may have flagged the session
             SetState(LoginState.LoggedIn, employee);
             return (LoginState.LoggedIn, $"HTTP {code}");
         }
