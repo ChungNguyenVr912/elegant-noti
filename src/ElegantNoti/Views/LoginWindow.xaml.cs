@@ -69,7 +69,7 @@ public partial class LoginWindow : Window
         };
         core.NavigationCompleted += async (_, _) => await RefreshCookieStateAsync();
         core.Navigate(_site.AbsoluteUri);
-        StatusText.Text = "Hãy đăng nhập như bình thường, sau đó bấm \"Lưu phiên đăng nhập\".";
+        StatusText.Text = "Hãy đăng nhập như bình thường. Khi đủ cookie phiên, cửa sổ sẽ tự lưu và đóng.";
 
         // SPA logins set cookies via XHR without a navigation, so also poll while the window is open.
         _poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -132,9 +132,13 @@ public partial class LoginWindow : Window
             var (found, _) = await ReadSessionCookiesAsync();
             if (!_ready) return;
             var missing = CompanySessionService.RequiredCookies.Where(n => !found.ContainsKey(n)).ToList();
-            StatusText.Text = missing.Count == 0
-                ? "Đã thấy đủ cookie phiên. Bấm \"Lưu phiên đăng nhập\" khi đăng nhập xong."
-                : $"Đang chờ đăng nhập... (chưa thấy cookie: {string.Join(", ", missing)})";
+            if (missing.Count == 0)
+            {
+                // Both cookies present: save and close the browser without waiting for a click.
+                SaveAndClose(found);
+                return;
+            }
+            StatusText.Text = $"Đang chờ đăng nhập... (chưa thấy cookie: {string.Join(", ", missing)})";
         }
         catch (Exception ex)
         {
@@ -161,9 +165,27 @@ public partial class LoginWindow : Window
                 return;
             }
 
-            var j = found[CompanySessionService.JsessionidName];
-            var i = found[CompanySessionService.InitSessionIdName];
-            var now = DateTimeOffset.Now;
+            SaveAndClose(found);
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex, "Login.Save");
+            StatusText.Text = $"Không lưu được phiên: {ex.Message}";
+        }
+    }
+
+    /// <summary>Persists both session cookies, then closes the window (which disposes WebView2).</summary>
+    private void SaveAndClose(Dictionary<string, CoreWebView2Cookie> found)
+    {
+        if (!_ready) return; // already saved / closing
+        _ready = false;
+        _poll?.Stop();
+
+        var j = found[CompanySessionService.JsessionidName];
+        var i = found[CompanySessionService.InitSessionIdName];
+        var now = DateTimeOffset.Now;
+        try
+        {
             _session.Save(new SessionData
             {
                 Jsessionid = j.Value,
@@ -173,14 +195,17 @@ public partial class LoginWindow : Window
                 SavedAt = now,
                 UpdatedAt = now,
             });
-            Log.Write("Company session saved");
-            Close();
         }
         catch (Exception ex)
         {
             Log.Write(ex, "Login.Save");
             StatusText.Text = $"Không lưu được phiên: {ex.Message}";
+            _ready = true;
+            _poll?.Start();
+            return;
         }
+        Log.Write("Company session saved");
+        Close();
     }
 
     private static DateTimeOffset? ExpiryOf(CoreWebView2Cookie c) =>
