@@ -145,13 +145,17 @@ public sealed class AttendanceService
                 Log.Write($"Check-attendance: HTTP {code} empty body");
                 SetState(AttendanceState.Error, "phản hồi rỗng (xem responses\\checkAttendance.txt)");
             }
+            else if (ParseResult(text, out var token, out var apiError))
+            {
+                // Logged to learn the values other than DO_NOT_CHECKIN that the API returns.
+                Log.Write($"Check-attendance: HTTP {code} result=\"{token}\"");
+                bool notCheckedIn = token.Equals(NotCheckedInText, StringComparison.OrdinalIgnoreCase);
+                SetState(notCheckedIn ? AttendanceState.NotCheckedIn : AttendanceState.CheckedIn, token);
+            }
             else
             {
-                // Status token only (e.g. DO_NOT_CHECKIN); logged to learn the other values the API returns.
-                var token = text.Length > 60 ? text[..60] + "…" : text;
-                Log.Write($"Check-attendance: HTTP {code} \"{token}\"");
-                bool notCheckedIn = text.Trim('"').Equals(NotCheckedInText, StringComparison.OrdinalIgnoreCase);
-                SetState(notCheckedIn ? AttendanceState.NotCheckedIn : AttendanceState.CheckedIn, token);
+                Log.Write($"Check-attendance: HTTP {code} not understood: {apiError}");
+                SetState(AttendanceState.Error, apiError);
             }
         }
         catch (Exception ex)
@@ -166,6 +170,61 @@ public sealed class AttendanceService
 
         if (remind && NeedsAttention) ReminderDue?.Invoke();
         return State;
+    }
+
+    /// <summary>
+    /// Reads the status token. The API answers
+    /// {"result":{"result":"DO_NOT_CHECKIN"},"title":…,"ErrMsg":{"returnCode":0,"msgDesc":"",…}};
+    /// a bare text/JSON-string body is accepted too. A non-zero ErrMsg.returnCode is an error.
+    /// </summary>
+    internal static bool ParseResult(string text, out string token, out string error)
+    {
+        token = "";
+        error = "";
+        if (!text.StartsWith('{'))
+        {
+            token = text.Trim('"').Trim();
+            if (token.Length > 0) return true;
+            error = "phản hồi rỗng";
+            return false;
+        }
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(text);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("ErrMsg", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.Object
+                && err.TryGetProperty("returnCode", out var rc) && rc.TryGetInt32(out var returnCode) && returnCode != 0)
+            {
+                var desc = err.TryGetProperty("msgDesc", out var d) ? d.ToString() : "";
+                error = $"API báo lỗi (returnCode {returnCode}){(desc.Length > 0 ? ": " + desc : "")}";
+                return false;
+            }
+
+            if (root.TryGetProperty("result", out var result))
+            {
+                var inner = result.ValueKind == System.Text.Json.JsonValueKind.Object && result.TryGetProperty("result", out var r)
+                    ? r : result;
+                if (inner.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    token = inner.GetString()!.Trim();
+                    if (token.Length > 0) return true;
+                }
+                else if (inner.ValueKind is not (System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined))
+                {
+                    token = inner.GetRawText(); // unexpected shape: keep it visible in the log/status
+                    return true;
+                }
+            }
+            error = "không có result.result trong phản hồi (xem responses\\checkAttendance.txt)";
+            return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            error = "phản hồi không phải JSON hợp lệ (xem responses\\checkAttendance.txt)";
+            return false;
+        }
     }
 
     /// <summary>One line per call in responses\checkAttendance-history.txt, to see how the answer changes over the day.</summary>

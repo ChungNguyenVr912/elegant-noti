@@ -60,6 +60,9 @@ public sealed class CompanySessionService
     private readonly object _gate = new();
     private SessionData? _current;
 
+    /// <summary>Serializes company HTTP requests (see SessionCookieHandler).</summary>
+    internal SemaphoreSlim RequestGate { get; } = new(1, 1);
+
     /// <summary>Raised after the session is saved, updated or cleared (may be on a background thread).</summary>
     public event Action? SessionChanged;
 
@@ -425,6 +428,21 @@ public sealed class SessionCookieHandler : DelegatingHandler
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        // One company request at a time: the server rotates JSESSIONID on responses, so parallel
+        // requests carrying the same old cookie can leave the session inconsistent.
+        await _session.RequestGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await SendSerializedAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _session.RequestGate.Release();
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendSerializedAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var originalHost = request.RequestUri?.Host;
         var current = request;
