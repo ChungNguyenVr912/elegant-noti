@@ -36,6 +36,9 @@ public sealed class AppSettings
     [JsonPropertyName("WaveSeconds")]
     public double GlowSeconds { get; set; } = 10;
 
+    /// <summary>Company website opened by the login window (its session cookies are saved).</summary>
+    public string? CompanySiteUrl { get; set; }
+
     public bool GroupByApp { get; set; }
     public bool UnreadOnly { get; set; }
 

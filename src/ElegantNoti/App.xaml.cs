@@ -24,6 +24,7 @@ public partial class App : Application
     private EventWaitHandle? _activateEvent;
     private SettingsService? _settings;
     private HistoryStore? _store;
+    private CompanySessionService? _session;
     private MainViewModel? _vm;
     private ShellController? _shell;
     private TrayService? _tray;
@@ -81,7 +82,8 @@ public partial class App : Application
         _vm = new MainViewModel(_store, _settings);
         _vm.Load();
 
-        _shell = new ShellController(_settings, _vm, _store);
+        _session = new CompanySessionService();
+        _shell = new ShellController(_settings, _vm, _store, _session);
         _tray = new TrayService(_shell);
         _shell.Tray = _tray;
 

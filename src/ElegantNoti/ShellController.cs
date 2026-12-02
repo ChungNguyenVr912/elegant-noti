@@ -18,7 +18,9 @@ public sealed class ShellController
 
     private readonly SettingsService _settings;
     private readonly HistoryStore _store;
+    private readonly CompanySessionService _session;
     private SettingsWindow? _settingsWindow;
+    private LoginWindow? _loginWindow;
 
     public MainViewModel ViewModel { get; }
     public MainWindow Main { get; }
@@ -30,10 +32,11 @@ public sealed class ShellController
     /// <summary>Raised whenever topmost / compact / click-through changes.</summary>
     public event Action? StateChanged;
 
-    public ShellController(SettingsService settings, MainViewModel vm, HistoryStore store)
+    public ShellController(SettingsService settings, MainViewModel vm, HistoryStore store, CompanySessionService session)
     {
         _settings = settings;
         _store = store;
+        _session = session;
         ViewModel = vm;
         Main = new MainWindow(vm, this);
         Compact = new CompactWindow(vm, this);
@@ -230,7 +233,7 @@ public sealed class ShellController
             return;
         }
 
-        var vm = new SettingsViewModel(_settings, _store, this);
+        var vm = new SettingsViewModel(_settings, _store, _session, this);
         _settingsWindow = new SettingsWindow(vm) { Topmost = AlwaysOnTop };
         _settingsWindow.Closed += (_, _) =>
         {
@@ -242,12 +245,30 @@ public sealed class ShellController
         _settingsWindow.Activate();
     }
 
+    /// <summary>Opens (or focuses) the embedded-browser login window for the company site.</summary>
+    public void OpenLogin(Uri site)
+    {
+        if (_loginWindow != null)
+        {
+            _loginWindow.Activate();
+            return;
+        }
+
+        _loginWindow = new LoginWindow(_session, site) { Topmost = AlwaysOnTop };
+        _loginWindow.Closed += (_, _) => _loginWindow = null;
+        _loginWindow.Show();
+        _loginWindow.Activate();
+    }
+
+    public void CloseLogin() => _loginWindow?.Close();
+
     public void Exit()
     {
         IsExiting = true;
         SavePlacement();
         _settings.Save();
         _settingsWindow?.Close();
+        _loginWindow?.Close();
         Application.Current.Shutdown();
     }
 

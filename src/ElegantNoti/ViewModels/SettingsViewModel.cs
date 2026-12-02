@@ -16,6 +16,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
     private readonly ShellController _shell;
+    private readonly CompanySessionService _session;
     private bool _syncing;
 
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
@@ -37,10 +38,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private double _compactToastSeconds;
     [ObservableProperty] private double _glowSeconds;
 
-    public SettingsViewModel(SettingsService settings, HistoryStore store, ShellController shell)
+    // Company-site session
+    [ObservableProperty] private string _companySiteUrl;
+    [ObservableProperty] private string _sessionStatus = "";
+    [ObservableProperty] private string _sessionCheckText = "";
+    [ObservableProperty] private bool _hasSession;
+
+    public SettingsViewModel(SettingsService settings, HistoryStore store, CompanySessionService session, ShellController shell)
     {
         _settings = settings;
+        _session = session;
         _shell = shell;
+        _companySiteUrl = settings.Current.CompanySiteUrl ?? "";
+        RefreshSessionStatus();
+        _session.SessionChanged += OnSessionChanged;
 
         var s = settings.Current;
         _opacity = s.Opacity;
@@ -132,7 +143,87 @@ public sealed partial class SettingsViewModel : ObservableObject
         _syncing = false;
     }
 
-    public void Detach() => _shell.StateChanged -= SyncFromShell;
+    public void Detach()
+    {
+        _shell.StateChanged -= SyncFromShell;
+        _session.SessionChanged -= OnSessionChanged;
+    }
+
+    partial void OnCompanySiteUrlChanged(string value)
+    {
+        var url = value.Trim();
+        _settings.Current.CompanySiteUrl = url.Length == 0 ? null : url;
+        _settings.Save();
+    }
+
+    /// <summary>The configured company URL, or null (with a hint shown) when it is not a valid http(s) URL.</summary>
+    private Uri? GetSiteUri()
+    {
+        if (Uri.TryCreate(CompanySiteUrl.Trim(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+        {
+            return uri;
+        }
+        SessionCheckText = "Hãy nhập URL hợp lệ, ví dụ https://portal.congty.vn";
+        return null;
+    }
+
+    // SessionChanged can come from a background HTTP call.
+    private void OnSessionChanged() => App.Current.Dispatcher.InvokeAsync(RefreshSessionStatus);
+
+    private void RefreshSessionStatus()
+    {
+        var s = _session.Current;
+        HasSession = s is { IsComplete: true };
+        if (s is not { IsComplete: true })
+        {
+            SessionStatus = "Chưa đăng nhập.";
+            return;
+        }
+
+        static string Fmt(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm dd/MM", CultureInfo.InvariantCulture);
+        if (!_session.HasSession)
+        {
+            SessionStatus = "Phiên đã hết hạn, hãy đăng nhập lại.";
+            return;
+        }
+
+        var text = $"Đã lưu phiên lúc {Fmt(s.SavedAt)}";
+        if (s.UpdatedAt > s.SavedAt) text += $" · cập nhật {Fmt(s.UpdatedAt)}";
+        text += s.Expires is { } exp ? $" · hết hạn {Fmt(exp)}" : " · cookie phiên (hết hạn khi server hủy)";
+        SessionStatus = text;
+    }
+
+    [RelayCommand]
+    private void Login()
+    {
+        if (GetSiteUri() is not { } uri) return;
+        SessionCheckText = "";
+        _shell.OpenLogin(uri);
+    }
+
+    [RelayCommand]
+    private async System.Threading.Tasks.Task CheckSession()
+    {
+        if (GetSiteUri() is not { } uri) return;
+        SessionCheckText = "Đang kiểm tra...";
+        var (result, detail) = await _session.CheckAsync(uri.AbsoluteUri);
+        SessionCheckText = result switch
+        {
+            SessionCheckResult.Valid => $"Phiên còn hiệu lực ({detail}).",
+            SessionCheckResult.Expired => $"Phiên đã hết hạn ({detail}), hãy đăng nhập lại.",
+            SessionCheckResult.NoSession => "Chưa có phiên đăng nhập.",
+            _ => $"Không kiểm tra được: {detail}",
+        };
+    }
+
+    [RelayCommand]
+    private void Logout()
+    {
+        _shell.CloseLogin();
+        _session.Clear();
+        SessionCheckText = "Đã đăng xuất.";
+    }
 
     partial void OnOpacityChanged(double value)
     {

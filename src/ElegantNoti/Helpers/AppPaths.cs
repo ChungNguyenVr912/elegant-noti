@@ -13,6 +13,12 @@ public static class AppPaths
     public static string SettingsPath => Path.Combine(DataDir, "settings.json");
     public static string LogPath => Path.Combine(DataDir, "log.txt");
 
+    /// <summary>Company-site session cookies, DPAPI-encrypted.</summary>
+    public static string SessionPath => Path.Combine(DataDir, "session.dat");
+
+    /// <summary>Browser profile used by the company-site login window.</summary>
+    public static string WebViewDataDir => Path.Combine(DataDir, "WebView2");
+
     /// <summary>Deterministic cached-icon path for an AppUserModelId.</summary>
     public static string IconFileFor(string appId)
     {
