@@ -27,6 +27,8 @@ public partial class App : Application
     private HistoryStore? _store;
     private CompanySessionService? _session;
     private AttendanceService? _attendance;
+    private PresenceService? _presence;
+    private DispatcherTimer? _returnTimer;
     private MainViewModel? _vm;
     private ShellController? _shell;
     private TrayService? _tray;
@@ -97,6 +99,11 @@ public partial class App : Application
         _vm.SkipAttendanceRequested += _attendance.SkipToday;
         _session.SessionChanged += () => Dispatcher.InvokeAsync(SyncHeaderName); // may fire off the UI thread
 
+        // Automatic company API calls pause while the PC is locked, the display is off or it sleeps.
+        _presence = new PresenceService(Dispatcher);
+        _session.AutomaticCallsAllowed = () => _presence.IsActive;
+        _presence.ActiveChanged += OnPresenceChanged;
+
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.UnreadCount)) OnUnreadChanged();
@@ -121,8 +128,7 @@ public partial class App : Application
         };
         _clock.Start();
 
-        _ = CheckCompanyLoginAtStartupAsync();
-        _attendance.Start();
+        _ = StartCompanyChecksAsync();
 
         _listener = new NotificationListenerService(_store);
         _listener.NotificationArrived += record => Dispatcher.InvokeAsync(() => _vm.AddIncoming(record));
@@ -163,14 +169,47 @@ public partial class App : Application
             _tray?.ShowHint("Bạn chưa check-in hôm nay", "Đừng quên check-in nhé.");
     }
 
-    /// <summary>Verifies the saved company session; only a previously logged-in user is told when it expired.</summary>
-    private async Task CheckCompanyLoginAtStartupAsync()
+    /// <summary>Startup: verify the session first, then start check-in polling (requests are serialized anyway).</summary>
+    private async Task StartCompanyChecksAsync()
+    {
+        await CheckCompanyLoginAutoAsync();
+        _attendance!.Start();
+    }
+
+    /// <summary>Back at the PC (unlock / display on / resume): re-check after a short debounce.</summary>
+    private void OnPresenceChanged(bool active)
+    {
+        if (!active)
+        {
+            _returnTimer?.Stop();
+            return;
+        }
+        if (_returnTimer == null)
+        {
+            // Unlock and display-on often arrive together: run the checks once.
+            _returnTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _returnTimer.Tick += async (_, _) =>
+            {
+                _returnTimer.Stop();
+                await CheckCompanyLoginAutoAsync();
+                await _attendance!.CheckIfDueAsync(ignoreInterval: true);
+            };
+        }
+        _returnTimer.Stop();
+        _returnTimer.Start();
+    }
+
+    /// <summary>
+    /// Verifies the saved company session (skipped while the PC is not in use);
+    /// only a previously logged-in user is told when it expired.
+    /// </summary>
+    private async Task CheckCompanyLoginAutoAsync()
     {
         try
         {
-            if (_session!.Current is not { IsComplete: true }) return;
+            if (_session!.Current is not { IsComplete: true } || !_session.CanRunAutomatic) return;
             var (state, detail) = await _shell!.CheckCompanyLoginAsync();
-            Log.Write($"Startup check-login: {state} {detail}");
+            Log.Write($"Auto check-login: {state} {detail}");
             if (state == LoginState.Expired)
             {
                 _tray?.ShowHint("Phiên đăng nhập công ty đã hết hạn",
@@ -379,6 +418,9 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _clock?.Stop();
         _accessTimer?.Stop();
+        _returnTimer?.Stop();
+        _attendance?.Stop();
+        _presence?.Dispose();
         _listener?.Dispose();
         _hotkey?.Dispose();
         _tray?.Dispose();

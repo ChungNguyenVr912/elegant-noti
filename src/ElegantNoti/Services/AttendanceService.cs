@@ -58,7 +58,8 @@ public sealed class AttendanceService
     public void Start()
     {
         _timer.Start();
-        if (_session.HasSession) _ = CheckAsync(remind: true); // status for Settings/badge at startup
+        // Status for Settings/badge at startup; when locked, the check runs on return instead.
+        if (_session.HasSession && _session.CanRunAutomatic) _ = CheckAsync(remind: true);
     }
 
     public void Stop() => _timer.Stop();
@@ -79,7 +80,13 @@ public sealed class AttendanceService
         Changed?.Invoke();
     }
 
-    private async Task TickAsync()
+    private Task TickAsync() => CheckIfDueAsync(ignoreInterval: false);
+
+    /// <summary>
+    /// Polls when inside the reminder window, logged in, not skipped, not yet checked in today
+    /// and the PC is in use. <paramref name="ignoreInterval"/> is used when the user comes back.
+    /// </summary>
+    public async Task CheckIfDueAsync(bool ignoreInterval)
     {
         var now = DateTime.Now;
 
@@ -87,11 +94,12 @@ public sealed class AttendanceService
         if (LastCheckedAt is { } last && last.Date != now.Date && State is AttendanceState.CheckedIn or AttendanceState.NotCheckedIn)
             SetState(AttendanceState.Unknown, "");
 
+        if (!_session.CanRunAutomatic) return; // locked / display off / asleep
         var reminder = _config.Load(out _)?.AttendanceReminder;
         if (reminder == null || !reminder.IsActive(now)) return;
         if (!_session.HasSession || IsSkippedToday) return;
         if (State == AttendanceState.CheckedIn && LastCheckedAt?.Date == now.Date) return;
-        if (now - _lastCheck < reminder.Interval) return;
+        if (!ignoreInterval && now - _lastCheck < reminder.Interval) return;
 
         await CheckAsync(remind: true);
     }

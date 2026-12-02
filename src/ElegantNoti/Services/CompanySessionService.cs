@@ -60,6 +60,12 @@ public sealed class CompanySessionService
     private readonly object _gate = new();
     private SessionData? _current;
 
+    /// <summary>Set by App (PresenceService): false while the PC is locked, the display is off or it sleeps.</summary>
+    public Func<bool>? AutomaticCallsAllowed { get; set; }
+
+    /// <summary>Background/automatic company API calls must check this; user-initiated ones need not.</summary>
+    public bool CanRunAutomatic => AutomaticCallsAllowed?.Invoke() ?? true;
+
     /// <summary>Serializes company HTTP requests (see SessionCookieHandler).</summary>
     internal SemaphoreSlim RequestGate { get; } = new(1, 1);
 
