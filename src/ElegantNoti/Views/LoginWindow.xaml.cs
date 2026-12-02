@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using ElegantNoti.Helpers;
 using ElegantNoti.Services;
 using Microsoft.Web.WebView2.Core;
@@ -20,6 +21,8 @@ public partial class LoginWindow : Window
     private readonly CompanySessionService _session;
     private readonly Uri _site;
     private bool _ready;
+    private bool _refreshing;
+    private DispatcherTimer? _poll;
 
     public LoginWindow(CompanySessionService session, Uri site)
     {
@@ -28,7 +31,12 @@ public partial class LoginWindow : Window
         _site = site;
         UrlBox.Text = site.AbsoluteUri;
         Loaded += async (_, _) => await InitializeBrowserAsync();
-        Closed += (_, _) => Web.Dispose(); // shut the browser processes down right away
+        Closed += (_, _) =>
+        {
+            _poll?.Stop();
+            _ready = false;
+            Web.Dispose(); // shut the browser processes down right away
+        };
     }
 
     private async Task InitializeBrowserAsync()
@@ -52,18 +60,41 @@ public partial class LoginWindow : Window
         }
 
         _ready = true;
+        SaveButton.IsEnabled = true; // always clickable: Save re-reads the cookies itself
         var core = Web.CoreWebView2;
-        core.SourceChanged += (_, _) => UrlBox.Text = core.Source;
+        core.SourceChanged += async (_, _) =>
+        {
+            UrlBox.Text = core.Source;
+            await RefreshCookieStateAsync();
+        };
         core.NavigationCompleted += async (_, _) => await RefreshCookieStateAsync();
         core.Navigate(_site.AbsoluteUri);
         StatusText.Text = "Hãy đăng nhập như bình thường, sau đó bấm \"Lưu phiên đăng nhập\".";
+
+        // SPA logins set cookies via XHR without a navigation, so also poll while the window is open.
+        _poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _poll.Tick += async (_, _) => await RefreshCookieStateAsync();
+        _poll.Start();
     }
 
     /// <summary>Picks the session cookies, preferring ones whose domain matches the company site.</summary>
-    private async Task<Dictionary<string, CoreWebView2Cookie>> ReadSessionCookiesAsync()
+    private async Task<(Dictionary<string, CoreWebView2Cookie> Found, List<CoreWebView2Cookie> All)> ReadSessionCookiesAsync()
     {
-        // Empty URI = every cookie in this private profile, so a cookie scoped to a sub-path is not missed.
-        var all = await Web.CoreWebView2.CookieManager.GetCookiesAsync("");
+        // Empty URI = every cookie in this private profile; the site and current page URLs are
+        // queried too in case a runtime version only returns URL-matched cookies.
+        var manager = Web.CoreWebView2.CookieManager;
+        var all = new List<CoreWebView2Cookie>();
+        foreach (var uri in new[] { "", _site.AbsoluteUri, Web.CoreWebView2.Source }.Distinct())
+        {
+            try
+            {
+                all.AddRange(await manager.GetCookiesAsync(uri));
+            }
+            catch (ArgumentException)
+            {
+                // Some runtimes reject an empty URI; the URL-scoped queries still run.
+            }
+        }
         var host = _site.Host;
         var found = new Dictionary<string, CoreWebView2Cookie>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in CompanySessionService.RequiredCookies)
@@ -75,7 +106,14 @@ public partial class LoginWindow : Window
                 .FirstOrDefault();
             if (match != null) found[name] = match;
         }
-        return found;
+        return (found, all);
+    }
+
+    /// <summary>Cookie names (never values) seen in the profile, to diagnose a missing session cookie.</summary>
+    private static string DescribeNames(IEnumerable<CoreWebView2Cookie> all)
+    {
+        var names = all.Select(c => $"{c.Name} ({c.Domain}{c.Path})").Distinct().ToList();
+        return names.Count == 0 ? "không có cookie nào" : string.Join(", ", names);
     }
 
     private static bool DomainMatches(string cookieDomain, string host)
@@ -87,12 +125,13 @@ public partial class LoginWindow : Window
 
     private async Task RefreshCookieStateAsync()
     {
-        if (!_ready) return;
+        if (!_ready || _refreshing) return;
+        _refreshing = true;
         try
         {
-            var found = await ReadSessionCookiesAsync();
+            var (found, _) = await ReadSessionCookiesAsync();
+            if (!_ready) return;
             var missing = CompanySessionService.RequiredCookies.Where(n => !found.ContainsKey(n)).ToList();
-            SaveButton.IsEnabled = missing.Count == 0;
             StatusText.Text = missing.Count == 0
                 ? "Đã thấy đủ cookie phiên. Bấm \"Lưu phiên đăng nhập\" khi đăng nhập xong."
                 : $"Đang chờ đăng nhập... (chưa thấy cookie: {string.Join(", ", missing)})";
@@ -101,6 +140,10 @@ public partial class LoginWindow : Window
         {
             Log.Write(ex, "Login.ReadCookies");
         }
+        finally
+        {
+            _refreshing = false;
+        }
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -108,12 +151,13 @@ public partial class LoginWindow : Window
         if (!_ready) return;
         try
         {
-            var found = await ReadSessionCookiesAsync();
+            var (found, all) = await ReadSessionCookiesAsync();
             var missing = CompanySessionService.RequiredCookies.Where(n => !found.ContainsKey(n)).ToList();
             if (missing.Count > 0)
             {
-                StatusText.Text = $"Chưa thấy cookie {string.Join(", ", missing)}, hãy hoàn tất đăng nhập.";
-                SaveButton.IsEnabled = false;
+                var seen = DescribeNames(all);
+                Log.Write($"Login save: missing {string.Join(", ", missing)}; cookies seen: {seen}");
+                StatusText.Text = $"Chưa thấy cookie {string.Join(", ", missing)}. Cookie đang có: {seen}";
                 return;
             }
 
