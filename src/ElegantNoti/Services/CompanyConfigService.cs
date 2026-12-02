@@ -41,7 +41,11 @@ public sealed class CompanyConfigService
     {
         try
         {
-            if (File.Exists(Path)) return;
+            if (File.Exists(Path))
+            {
+                AddMissingKeys();
+                return;
+            }
 
             var config = new CompanyConfig();
 #pragma warning disable CS0618 // migration only
@@ -60,6 +64,28 @@ public sealed class CompanyConfigService
         {
             Log.Write(ex, "CompanyConfig.Ensure");
         }
+    }
+
+    /// <summary>
+    /// Rewrites an existing company.json with keys added by newer versions (with their defaults)
+    /// so they are visible for hand editing. Values already in the file are kept.
+    /// </summary>
+    private void AddMissingKeys()
+    {
+        string json = File.ReadAllText(Path);
+        using (var doc = JsonDocument.Parse(json, new JsonDocumentOptions
+               { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }))
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return;
+            if (root.TryGetProperty("checkAttendanceEndpoint", out _) && root.TryGetProperty("attendanceReminder", out _))
+                return;
+        }
+
+        var config = JsonSerializer.Deserialize<CompanyConfig>(json, ReadOptions);
+        if (config == null) return;
+        File.WriteAllText(Path, JsonSerializer.Serialize(config, WriteOptions));
+        Log.Write("company.json: added new keys");
     }
 
     /// <summary>Current config, or null with <paramref name="error"/> set when the file is missing or invalid.</summary>

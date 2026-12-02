@@ -29,6 +29,7 @@ public sealed class ShellController
     public CompactWindow Compact { get; }
     public CompactToastWindow Toast { get; }
     public TrayService? Tray { get; set; }
+    public AttendanceService? Attendance { get; set; }
     public bool IsExiting { get; private set; }
 
     /// <summary>Raised whenever topmost / compact / click-through changes.</summary>
@@ -237,7 +238,7 @@ public sealed class ShellController
             return;
         }
 
-        var vm = new SettingsViewModel(_settings, _store, _session, _companyConfig, this);
+        var vm = new SettingsViewModel(_settings, _store, _session, _companyConfig, Attendance!, this);
         _settingsWindow = new SettingsWindow(vm) { Topmost = AlwaysOnTop };
         _settingsWindow.Closed += (_, _) =>
         {
@@ -270,7 +271,9 @@ public sealed class ShellController
         window.Closed += async (_, _) =>
         {
             _loginWindow = null;
-            if (window.Saved) await CheckCompanyLoginAsync(); // fetch the employee info right away
+            if (!window.Saved) return;
+            await CheckCompanyLoginAsync(); // fetch the employee info right away
+            if (Attendance != null) await Attendance.CheckAsync(remind: false);
         };
         window.Show();
         window.Activate();

@@ -18,6 +18,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ShellController _shell;
     private readonly CompanySessionService _session;
     private readonly CompanyConfigService _companyConfig;
+    private readonly AttendanceService _attendance;
     private bool _syncing;
 
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
@@ -50,15 +51,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _employeeDivision = "";
     [ObservableProperty] private string _employeeNo = "";
 
+    // Check-in
+    [ObservableProperty] private string _attendanceStatus = "";
+    [ObservableProperty] private string _attendanceScheduleText = "";
+    [ObservableProperty] private bool _attendanceSkipped;
+
     public SettingsViewModel(SettingsService settings, HistoryStore store, CompanySessionService session,
-        CompanyConfigService companyConfig, ShellController shell)
+        CompanyConfigService companyConfig, AttendanceService attendance, ShellController shell)
     {
         _settings = settings;
         _session = session;
         _companyConfig = companyConfig;
+        _attendance = attendance;
         _shell = shell;
         RefreshConfigText();
         RefreshSessionStatus();
+        RefreshAttendance();
+        _attendance.Changed += RefreshAttendance;
         _session.SessionChanged += OnSessionChanged;
 
         var s = settings.Current;
@@ -155,6 +164,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _shell.StateChanged -= SyncFromShell;
         _session.SessionChanged -= OnSessionChanged;
+        _attendance.Changed -= RefreshAttendance;
+    }
+
+    private void RefreshAttendance()
+    {
+        AttendanceStatus = _attendance.StatusText;
+        AttendanceSkipped = _attendance.IsSkippedToday;
+
+        var r = _companyConfig.Load(out _)?.AttendanceReminder;
+        AttendanceScheduleText = r == null ? ""
+            : !r.Enabled ? "Nhắc check-in: đang tắt (attendanceReminder.enabled trong company.json)."
+            : $"Nhắc check-in mỗi {r.Interval.TotalMinutes:0} phút, {r.StartTime}–{r.EndTime}, thứ {string.Join(", ", r.WorkDays.Select(d => d == 7 ? "CN" : (d + 1).ToString(CultureInfo.InvariantCulture)))}.";
+    }
+
+    [RelayCommand]
+    private async System.Threading.Tasks.Task CheckAttendance() => await _attendance.CheckAsync(remind: false);
+
+    [RelayCommand]
+    private void ToggleSkipAttendance()
+    {
+        if (_attendance.IsSkippedToday) _attendance.UnskipToday();
+        else _attendance.SkipToday();
     }
 
     /// <summary>"Website: …" line, or the config problem.</summary>

@@ -21,6 +21,15 @@ public sealed class CompanyConfig
     [JsonPropertyName("checkLoginEndpoint")]
     public string CheckLoginEndpoint { get; set; } = "";
 
+    /// <summary>GET API answering plain text: "DO_NOT_CHECKIN" when the user has not checked in today.</summary>
+    [JsonPropertyName("checkAttendanceEndpoint")]
+    public string CheckAttendanceEndpoint { get; set; } = "/servlet/HttpDispatcher/AKJ0_0100/checkAttendance";
+
+    [JsonPropertyName("attendanceReminder")]
+    public AttendanceReminderConfig AttendanceReminder { get; set; } = new();
+
+    [JsonIgnore] public Uri? CheckAttendanceUri => Resolve(CheckAttendanceEndpoint);
+
     [JsonIgnore]
     public Uri? DomainUri =>
         Uri.TryCreate(Domain.Trim(), UriKind.Absolute, out var u)
@@ -41,6 +50,45 @@ public sealed class CompanyConfig
         }
         return DomainUri is { } d && Uri.TryCreate(d, e, out var rel) ? rel : null;
     }
+}
+
+/// <summary>When to poll checkAttendance and remind the user who has not checked in.</summary>
+public sealed class AttendanceReminderConfig
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Local time "HH:mm" the reminder window opens.</summary>
+    [JsonPropertyName("startTime")]
+    public string StartTime { get; set; } = "08:00";
+
+    /// <summary>Local time "HH:mm" the reminder window closes (exclusive).</summary>
+    [JsonPropertyName("endTime")]
+    public string EndTime { get; set; } = "09:00";
+
+    [JsonPropertyName("intervalMinutes")]
+    public int IntervalMinutes { get; set; } = 5;
+
+    /// <summary>ISO weekdays the reminder runs on: 1 = Monday … 7 = Sunday.</summary>
+    [JsonPropertyName("workDays")]
+    public List<int> WorkDays { get; set; } = new() { 1, 2, 3, 4, 5 };
+
+    [JsonIgnore]
+    public TimeSpan Interval => TimeSpan.FromMinutes(Math.Clamp(IntervalMinutes, 1, 240));
+
+    /// <summary>True when <paramref name="now"/> is a work day inside [StartTime, EndTime).</summary>
+    public bool IsActive(DateTime now)
+    {
+        if (!Enabled) return false;
+        int isoDay = now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)now.DayOfWeek;
+        if (!WorkDays.Contains(isoDay)) return false;
+        if (!TryParseTime(StartTime, out var start) || !TryParseTime(EndTime, out var end)) return false;
+        return now.TimeOfDay >= start && now.TimeOfDay < end;
+    }
+
+    private static bool TryParseTime(string value, out TimeSpan time) =>
+        TimeSpan.TryParseExact(value.Trim(), new[] { @"h\:mm", @"hh\:mm" },
+            System.Globalization.CultureInfo.InvariantCulture, out time);
 }
 
 /// <summary>Response of the check-login API. Kept in memory only, never written to disk or log.</summary>

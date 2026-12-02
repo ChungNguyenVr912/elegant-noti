@@ -55,7 +55,26 @@
                                Foreground="{DynamicResource TextSecondary}"/>
                 </StackPanel>
 
+                <!-- Check-in status dot on the app icon: green = checked in, red = not yet -->
+                <Ellipse Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                         Stroke="{DynamicResource WindowBg}" StrokeThickness="2" ToolTip="{Binding AttendanceText}"
+                         Visibility="{Binding AttendanceKnown, Converter={StaticResource BoolToVis}}">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource Badge}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AttendanceCheckedIn}" Value="True">
+                                    <Setter Property="Fill" Value="#FF22A55A"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE823;" ToolTip="Chưa check-in · Bỏ qua nhắc hôm nay"
+                            Command="{Binding SkipAttendanceCommand}"
+                            Visibility="{Binding AttendanceNeedsAttention, Converter={StaticResource BoolToVis}}"/>
                     <Button Style="{StaticResource SmallIconButton}" Content="&#xE8FB;" ToolTip="Đánh dấu tất cả đã đọc"
                             Command="{Binding MarkAllReadCommand}"/>
                     <Button Style="{StaticResource SmallIconButton}" Content="&#xE740;" ToolTip="Mở rộng" Click="Expand_Click"/>

@@ -35,6 +35,34 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _compactHeadline = "Không có thông báo mới";
     [ObservableProperty] private string _compactSubline = "Nhấp đúp để mở danh sách";
 
+    // Company check-in status (set by App from AttendanceService)
+    [ObservableProperty] private bool _attendanceKnown;
+    [ObservableProperty] private bool _attendanceCheckedIn;
+    [ObservableProperty] private bool _attendanceNeedsAttention;
+    [ObservableProperty] private string _attendanceText = "";
+
+    /// <summary>"Bỏ qua hôm nay" pressed on the banner or compact window.</summary>
+    public event Action? SkipAttendanceRequested;
+
+    [RelayCommand]
+    private void SkipAttendance() => SkipAttendanceRequested?.Invoke();
+
+    /// <summary>
+    /// Adds the check-in reminder as a notification card, replacing today's previous reminder
+    /// so repeated polls do not pile up cards.
+    /// </summary>
+    public void ShowReminder(NotificationRecord record)
+    {
+        var today = DateTimeOffset.Now.Date;
+        foreach (var old in Items.Where(i => i.AppId == record.AppId && i.Timestamp.LocalDateTime.Date == today).ToList())
+        {
+            _store.Delete(old.Id);
+            Items.Remove(old);
+        }
+        if (_store.TryInsert(record)) AddIncoming(record);
+        else Recount();
+    }
+
     public MainViewModel(HistoryStore store, SettingsService settings)
     {
         _store = store;

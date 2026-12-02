@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ElegantNoti.Helpers;
 using ElegantNoti.Interop;
+using ElegantNoti.Models;
 using ElegantNoti.Services;
 using ElegantNoti.ViewModels;
 using Microsoft.Win32;
@@ -25,6 +26,7 @@ public partial class App : Application
     private SettingsService? _settings;
     private HistoryStore? _store;
     private CompanySessionService? _session;
+    private AttendanceService? _attendance;
     private MainViewModel? _vm;
     private ShellController? _shell;
     private TrayService? _tray;
@@ -88,6 +90,12 @@ public partial class App : Application
         _tray = new TrayService(_shell);
         _shell.Tray = _tray;
 
+        _attendance = new AttendanceService(_session, companyConfig, _settings);
+        _shell.Attendance = _attendance;
+        _attendance.Changed += SyncAttendance;
+        _attendance.ReminderDue += ShowAttendanceReminder;
+        _vm.SkipAttendanceRequested += _attendance.SkipToday;
+
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.UnreadCount)) OnUnreadChanged();
@@ -108,14 +116,44 @@ public partial class App : Application
         {
             _vm.RefreshTimes();
             _vm.Recount(); // mute windows may have expired
+            SyncAttendance(); // the reminder window opens/closes with the clock
         };
         _clock.Start();
 
         _ = CheckCompanyLoginAtStartupAsync();
+        _attendance.Start();
 
         _listener = new NotificationListenerService(_store);
         _listener.NotificationArrived += record => Dispatcher.InvokeAsync(() => _vm.AddIncoming(record));
         await StartListenerAsync();
+    }
+
+    /// <summary>Mirrors the check-in state into the main/compact window badge and banner.</summary>
+    private void SyncAttendance()
+    {
+        if (_attendance == null || _vm == null) return;
+        var state = _attendance.State;
+        _vm.AttendanceKnown = state is AttendanceState.CheckedIn or AttendanceState.NotCheckedIn;
+        _vm.AttendanceCheckedIn = state == AttendanceState.CheckedIn;
+        _vm.AttendanceNeedsAttention = _attendance.NeedsAttention;
+        _vm.AttendanceText = _attendance.StatusText;
+    }
+
+    /// <summary>Not checked in during the reminder window: card in the panel (glow/toast) + tray balloon.</summary>
+    private void ShowAttendanceReminder()
+    {
+        var now = DateTimeOffset.Now;
+        _vm!.ShowReminder(new NotificationRecord
+        {
+            Key = $"{AttendanceService.ReminderAppId}|{now:yyyyMMddHHmm}",
+            AppId = AttendanceService.ReminderAppId,
+            AppName = "Nhắc check-in",
+            Title = "Bạn chưa check-in hôm nay",
+            Body = $"Kiểm tra lúc {now:HH:mm}. Bấm \"Bỏ qua hôm nay\" để tắt nhắc.",
+            Timestamp = now,
+        });
+        if (!_settings!.IsMuted(AttendanceService.ReminderAppId) && !_settings.IsHidden(AttendanceService.ReminderAppId))
+            _tray?.ShowHint("Bạn chưa check-in hôm nay", "Đừng quên check-in nhé.");
     }
 
     /// <summary>Verifies the saved company session; only a previously logged-in user is told when it expired.</summary>

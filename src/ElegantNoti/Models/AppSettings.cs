@@ -36,6 +36,9 @@ public sealed class AppSettings
     [JsonPropertyName("WaveSeconds")]
     public double GlowSeconds { get; set; } = 10;
 
+    /// <summary>"yyyy-MM-dd" of the day the user chose to skip check-in reminders.</summary>
+    public string? AttendanceSkippedDate { get; set; }
+
     /// <summary>Older versions stored the company URL here; now migrated into company.json.</summary>
     [Obsolete("Use company.json (CompanyConfigService); kept only to migrate old settings.")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
