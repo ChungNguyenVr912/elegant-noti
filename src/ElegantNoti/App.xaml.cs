@@ -83,7 +83,8 @@ public partial class App : Application
         _vm.Load();
 
         _session = new CompanySessionService();
-        _shell = new ShellController(_settings, _vm, _store, _session);
+        var companyConfig = new CompanyConfigService(_settings);
+        _shell = new ShellController(_settings, _vm, _store, _session, companyConfig);
         _tray = new TrayService(_shell);
         _shell.Tray = _tray;
 
@@ -110,9 +111,31 @@ public partial class App : Application
         };
         _clock.Start();
 
+        _ = CheckCompanyLoginAtStartupAsync();
+
         _listener = new NotificationListenerService(_store);
         _listener.NotificationArrived += record => Dispatcher.InvokeAsync(() => _vm.AddIncoming(record));
         await StartListenerAsync();
+    }
+
+    /// <summary>Verifies the saved company session; only a previously logged-in user is told when it expired.</summary>
+    private async Task CheckCompanyLoginAtStartupAsync()
+    {
+        try
+        {
+            if (_session!.Current is not { IsComplete: true }) return;
+            var (state, detail) = await _shell!.CheckCompanyLoginAsync();
+            Log.Write($"Startup check-login: {state} {detail}");
+            if (state == LoginState.Expired)
+            {
+                _tray?.ShowHint("Phiên đăng nhập công ty đã hết hạn",
+                    "Mở Cài đặt › Tài khoản công ty để đăng nhập lại.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex, "StartupCheckLogin");
+        }
     }
 
     private async Task StartListenerAsync()

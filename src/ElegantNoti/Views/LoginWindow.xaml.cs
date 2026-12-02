@@ -24,6 +24,9 @@ public partial class LoginWindow : Window
     private bool _refreshing;
     private DispatcherTimer? _poll;
 
+    /// <summary>True when the window closed because a session was saved.</summary>
+    public bool Saved { get; private set; }
+
     public LoginWindow(CompanySessionService session, Uri site)
     {
         InitializeComponent();
@@ -205,6 +208,7 @@ public partial class LoginWindow : Window
             return;
         }
         Log.Write("Company session saved");
+        Saved = true;
         Close();
     }
 

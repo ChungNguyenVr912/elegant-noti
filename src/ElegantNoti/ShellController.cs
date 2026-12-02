@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using ElegantNoti.Interop;
@@ -19,6 +20,7 @@ public sealed class ShellController
     private readonly SettingsService _settings;
     private readonly HistoryStore _store;
     private readonly CompanySessionService _session;
+    private readonly CompanyConfigService _companyConfig;
     private SettingsWindow? _settingsWindow;
     private LoginWindow? _loginWindow;
 
@@ -32,11 +34,13 @@ public sealed class ShellController
     /// <summary>Raised whenever topmost / compact / click-through changes.</summary>
     public event Action? StateChanged;
 
-    public ShellController(SettingsService settings, MainViewModel vm, HistoryStore store, CompanySessionService session)
+    public ShellController(SettingsService settings, MainViewModel vm, HistoryStore store,
+        CompanySessionService session, CompanyConfigService companyConfig)
     {
         _settings = settings;
         _store = store;
         _session = session;
+        _companyConfig = companyConfig;
         ViewModel = vm;
         Main = new MainWindow(vm, this);
         Compact = new CompactWindow(vm, this);
@@ -233,7 +237,7 @@ public sealed class ShellController
             return;
         }
 
-        var vm = new SettingsViewModel(_settings, _store, _session, this);
+        var vm = new SettingsViewModel(_settings, _store, _session, _companyConfig, this);
         _settingsWindow = new SettingsWindow(vm) { Topmost = AlwaysOnTop };
         _settingsWindow.Closed += (_, _) =>
         {
@@ -245,19 +249,42 @@ public sealed class ShellController
         _settingsWindow.Activate();
     }
 
-    /// <summary>Opens (or focuses) the embedded-browser login window for the company site.</summary>
-    public void OpenLogin(Uri site)
+    /// <summary>
+    /// Opens (or focuses) the embedded-browser login window at company.json's loginEndpoint.
+    /// Returns an error message when the config is missing or incomplete.
+    /// </summary>
+    public string? OpenLogin()
     {
         if (_loginWindow != null)
         {
             _loginWindow.Activate();
-            return;
+            return null;
         }
 
-        _loginWindow = new LoginWindow(_session, site) { Topmost = AlwaysOnTop };
-        _loginWindow.Closed += (_, _) => _loginWindow = null;
-        _loginWindow.Show();
-        _loginWindow.Activate();
+        var config = _companyConfig.Load(out var error);
+        if (config == null) return error;
+        if (config.LoginUri is not { } site) return "company.json thiếu \"domain\" hoặc \"loginEndpoint\" hợp lệ.";
+
+        var window = new LoginWindow(_session, site) { Topmost = AlwaysOnTop };
+        _loginWindow = window;
+        window.Closed += async (_, _) =>
+        {
+            _loginWindow = null;
+            if (window.Saved) await CheckCompanyLoginAsync(); // fetch the employee info right away
+        };
+        window.Show();
+        window.Activate();
+        return null;
+    }
+
+    /// <summary>Runs check-login against company.json; Error with a message when the config is unusable.</summary>
+    public async Task<(LoginState State, string Detail)> CheckCompanyLoginAsync()
+    {
+        var config = _companyConfig.Load(out var error);
+        if (config == null) return (LoginState.Error, error ?? "");
+        if (config.CheckLoginUri is not { } uri)
+            return (LoginState.Error, "company.json thiếu \"checkLoginEndpoint\" hợp lệ.");
+        return await _session.CheckLoginAsync(uri);
     }
 
     public void CloseLogin() => _loginWindow?.Close();

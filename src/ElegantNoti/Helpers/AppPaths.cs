@@ -16,6 +16,9 @@ public static class AppPaths
     /// <summary>Company-site session cookies, DPAPI-encrypted.</summary>
     public static string SessionPath => Path.Combine(DataDir, "session.dat");
 
+    /// <summary>Company website endpoints (domain, login, check-login), edited by hand.</summary>
+    public static string CompanyConfigPath => Path.Combine(DataDir, "company.json");
+
     /// <summary>Browser profile used by the company-site login window.</summary>
     public static string WebViewDataDir => Path.Combine(DataDir, "WebView2");
 

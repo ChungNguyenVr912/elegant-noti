@@ -17,6 +17,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly ShellController _shell;
     private readonly CompanySessionService _session;
+    private readonly CompanyConfigService _companyConfig;
     private bool _syncing;
 
     public ObservableCollection<AppRuleViewModel> Apps { get; } = new();
@@ -39,17 +40,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private double _glowSeconds;
 
     // Company-site session
-    [ObservableProperty] private string _companySiteUrl;
+    [ObservableProperty] private string _companyConfigText = "";
     [ObservableProperty] private string _sessionStatus = "";
     [ObservableProperty] private string _sessionCheckText = "";
     [ObservableProperty] private bool _hasSession;
+    [ObservableProperty] private bool _hasEmployee;
+    [ObservableProperty] private string _employeeName = "";
+    [ObservableProperty] private string _employeePosition = "";
+    [ObservableProperty] private string _employeeDivision = "";
+    [ObservableProperty] private string _employeeNo = "";
 
-    public SettingsViewModel(SettingsService settings, HistoryStore store, CompanySessionService session, ShellController shell)
+    public SettingsViewModel(SettingsService settings, HistoryStore store, CompanySessionService session,
+        CompanyConfigService companyConfig, ShellController shell)
     {
         _settings = settings;
         _session = session;
+        _companyConfig = companyConfig;
         _shell = shell;
-        _companySiteUrl = settings.Current.CompanySiteUrl ?? "";
+        RefreshConfigText();
         RefreshSessionStatus();
         _session.SessionChanged += OnSessionChanged;
 
@@ -149,23 +157,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         _session.SessionChanged -= OnSessionChanged;
     }
 
-    partial void OnCompanySiteUrlChanged(string value)
+    /// <summary>"Website: …" line, or the config problem.</summary>
+    private void RefreshConfigText()
     {
-        var url = value.Trim();
-        _settings.Current.CompanySiteUrl = url.Length == 0 ? null : url;
-        _settings.Save();
-    }
-
-    /// <summary>The configured company URL, or null (with a hint shown) when it is not a valid http(s) URL.</summary>
-    private Uri? GetSiteUri()
-    {
-        if (Uri.TryCreate(CompanySiteUrl.Trim(), UriKind.Absolute, out var uri)
-            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
-        {
-            return uri;
-        }
-        SessionCheckText = "Hãy nhập URL hợp lệ, ví dụ https://portal.congty.vn";
-        return null;
+        var config = _companyConfig.Load(out var error);
+        if (config == null)
+            CompanyConfigText = error ?? "Lỗi config";
+        else if (config.DomainUri is not { } d)
+            CompanyConfigText = "Chưa cấu hình \"domain\" trong company.json.";
+        else
+            CompanyConfigText = $"Website: {d.GetLeftPart(UriPartial.Authority)}";
     }
 
     // SessionChanged can come from a background HTTP call.
@@ -175,6 +176,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var s = _session.Current;
         HasSession = s is { IsComplete: true };
+
+        var e = _session.State == LoginState.LoggedIn ? _session.CurrentEmployee : null;
+        HasEmployee = e != null;
+        EmployeeName = e?.EmpName ?? "";
+        EmployeePosition = e?.PositionName ?? "";
+        EmployeeDivision = NormalizeSpaces(e?.DivShortName);
+        EmployeeNo = e?.EmpNo is { Length: > 0 } no ? $"Mã NV: {no}" : "";
+
         if (s is not { IsComplete: true })
         {
             SessionStatus = "Chưa đăng nhập.";
@@ -182,39 +191,63 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         static string Fmt(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm dd/MM", CultureInfo.InvariantCulture);
-        if (!_session.HasSession)
+        if (_session.State == LoginState.Expired || !_session.HasSession)
         {
             SessionStatus = "Phiên đã hết hạn, hãy đăng nhập lại.";
             return;
         }
 
-        var text = $"Đã lưu phiên lúc {Fmt(s.SavedAt)}";
+        var text = _session.State switch
+        {
+            LoginState.LoggedIn => "Đã đăng nhập",
+            LoginState.Checking => "Đang kiểm tra phiên...",
+            LoginState.Error => "Không kiểm tra được phiên",
+            _ => "Đã lưu phiên",
+        };
+        text += $" · lưu lúc {Fmt(s.SavedAt)}";
         if (s.UpdatedAt > s.SavedAt) text += $" · cập nhật {Fmt(s.UpdatedAt)}";
-        text += s.Expires is { } exp ? $" · hết hạn {Fmt(exp)}" : " · cookie phiên (hết hạn khi server hủy)";
         SessionStatus = text;
     }
+
+    /// <summary>Collapses full-width (U+3000) and repeated spaces, e.g. "ＨＱ　　　HP6" → "ＨＱ HP6".</summary>
+    private static string NormalizeSpaces(string? value) =>
+        value == null ? "" : string.Join(' ', value.Replace('　', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     [RelayCommand]
     private void Login()
     {
-        if (GetSiteUri() is not { } uri) return;
-        SessionCheckText = "";
-        _shell.OpenLogin(uri);
+        RefreshConfigText();
+        SessionCheckText = _shell.OpenLogin() ?? "";
     }
 
     [RelayCommand]
     private async System.Threading.Tasks.Task CheckSession()
     {
-        if (GetSiteUri() is not { } uri) return;
+        RefreshConfigText();
         SessionCheckText = "Đang kiểm tra...";
-        var (result, detail) = await _session.CheckAsync(uri.AbsoluteUri);
-        SessionCheckText = result switch
+        var (state, detail) = await _shell.CheckCompanyLoginAsync();
+        SessionCheckText = state switch
         {
-            SessionCheckResult.Valid => $"Phiên còn hiệu lực ({detail}).",
-            SessionCheckResult.Expired => $"Phiên đã hết hạn ({detail}), hãy đăng nhập lại.",
-            SessionCheckResult.NoSession => "Chưa có phiên đăng nhập.",
+            LoginState.LoggedIn => $"Phiên còn hiệu lực ({detail}).",
+            LoginState.Expired => $"Phiên đã hết hạn ({detail}), hãy đăng nhập lại.",
+            LoginState.NotLoggedIn => "Chưa có phiên đăng nhập.",
             _ => $"Không kiểm tra được: {detail}",
         };
+    }
+
+    [RelayCommand]
+    private void OpenCompanyConfig()
+    {
+        try
+        {
+            _companyConfig.EnsureFile();
+            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{_companyConfig.Path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex, "OpenCompanyConfig");
+            SessionCheckText = $"Không mở được company.json: {ex.Message}";
+        }
     }
 
     [RelayCommand]

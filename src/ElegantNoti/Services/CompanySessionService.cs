@@ -11,6 +11,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ElegantNoti.Helpers;
+using ElegantNoti.Models;
 
 namespace ElegantNoti.Services;
 
@@ -40,7 +41,8 @@ public sealed record SessionData
         : JsessionidExpires ?? InitSessionIdExpires;
 }
 
-public enum SessionCheckResult { Valid, Expired, NoSession, Error }
+/// <summary>Result of the last check-login call (Unknown until one has run).</summary>
+public enum LoginState { Unknown, Checking, LoggedIn, Expired, NotLoggedIn, Error }
 
 /// <summary>
 /// Stores the company-site session (JSESSIONID + INITSESSIONID) encrypted with DPAPI,
@@ -71,6 +73,12 @@ public sealed class CompanySessionService
         get { lock (_gate) return _current; }
     }
 
+    /// <summary>Outcome of the last check-login call.</summary>
+    public LoginState State { get; private set; }
+
+    /// <summary>Employee returned by check-login; memory only.</summary>
+    public EmployeeInfo? CurrentEmployee { get; private set; }
+
     /// <summary>Both cookies present, not deleted by the server and not past their expiry.</summary>
     public bool HasSession
     {
@@ -87,6 +95,7 @@ public sealed class CompanySessionService
         {
             Persist(data);
             _current = data;
+            State = LoginState.Unknown; // fresh login: not verified by check-login yet
         }
         SessionChanged?.Invoke();
     }
@@ -97,6 +106,8 @@ public sealed class CompanySessionService
         lock (_gate)
         {
             _current = null;
+            State = LoginState.NotLoggedIn;
+            CurrentEmployee = null;
             try
             {
                 if (File.Exists(AppPaths.SessionPath)) File.Delete(AppPaths.SessionPath);
@@ -183,6 +194,7 @@ public sealed class CompanySessionService
         lock (_gate)
         {
             if (_current == null || _current.Expired) return;
+            Log.Write("Company session marked expired");
             _current = _current with { Expired = true, UpdatedAt = DateTimeOffset.Now };
             try
             {
@@ -209,41 +221,79 @@ public sealed class CompanySessionService
         };
     }
 
+    private static readonly JsonSerializerOptions EmployeeJson = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>
-    /// Requests <paramref name="url"/> with the saved cookies. A 401/403 or ending up on a
-    /// login page means the session is no longer valid.
+    /// Calls the check-login API with the saved cookies (redirects are not followed).
+    /// 200 + employee JSON = logged in; 401/403/3xx or a non-JSON page = expired;
+    /// network errors and other statuses leave the session untouched.
     /// </summary>
-    public async Task<(SessionCheckResult Result, string Detail)> CheckAsync(string url)
+    public async Task<(LoginState State, string Detail)> CheckLoginAsync(Uri checkLoginUri)
     {
-        if (Current is not { IsComplete: true }) return (SessionCheckResult.NoSession, "");
+        if (Current is not { IsComplete: true })
+        {
+            SetState(LoginState.NotLoggedIn, null);
+            return (LoginState.NotLoggedIn, "");
+        }
+
+        SetState(LoginState.Checking, CurrentEmployee);
         try
         {
-            using var client = CreateHttpClient();
-            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-            var finalUri = response.RequestMessage?.RequestUri;
+            using var client = CreateHttpClient(followRedirects: false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, checkLoginUri);
+            request.Headers.Accept.ParseAdd("application/json");
+            using var response = await client.SendAsync(request).ConfigureAwait(false);
             int code = (int)response.StatusCode;
+            Log.Write($"Check-login: HTTP {code} {checkLoginUri.AbsolutePath}");
 
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || LooksLikeLoginPage(finalUri))
+            if (code is 401 or 403 or (>= 300 and < 400))
+                return Expire($"HTTP {code}");
+
+            if (!response.IsSuccessStatusCode)
             {
-                MarkExpired();
-                return (SessionCheckResult.Expired, $"HTTP {code}");
+                SetState(LoginState.Error, CurrentEmployee);
+                return (LoginState.Error, $"HTTP {code}");
             }
-            if (response.IsSuccessStatusCode) return (SessionCheckResult.Valid, $"HTTP {code}");
-            return (SessionCheckResult.Error, $"HTTP {code}");
+
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            EmployeeInfo? employee = null;
+            try
+            {
+                employee = JsonSerializer.Deserialize<EmployeeInfo>(body, EmployeeJson);
+            }
+            catch (JsonException)
+            {
+                // An HTML login page served with 200 means the session is gone.
+            }
+            if (employee is not { EmpNo.Length: > 0 }) return Expire("không nhận được thông tin nhân viên");
+
+            SetState(LoginState.LoggedIn, employee);
+            return (LoginState.LoggedIn, $"HTTP {code}");
         }
         catch (Exception ex)
         {
-            Log.Write(ex, "Session.Check");
-            return (SessionCheckResult.Error, ex.Message);
+            Log.Write(ex, "Session.CheckLogin");
+            SetState(LoginState.Error, CurrentEmployee);
+            return (LoginState.Error, ex.Message);
         }
     }
 
-    private static bool LooksLikeLoginPage(Uri? uri)
+    private (LoginState, string) Expire(string detail)
     {
-        if (uri == null) return false;
-        var s = uri.AbsolutePath + uri.Query;
-        return s.Contains("login", StringComparison.OrdinalIgnoreCase)
-            || s.Contains("signin", StringComparison.OrdinalIgnoreCase);
+        Log.Write($"Check-login: session expired ({detail})");
+        MarkExpired();
+        SetState(LoginState.Expired, null);
+        return (LoginState.Expired, detail);
+    }
+
+    private void SetState(LoginState state, EmployeeInfo? employee)
+    {
+        lock (_gate)
+        {
+            State = state;
+            CurrentEmployee = employee;
+        }
+        SessionChanged?.Invoke();
     }
 
     private static void Persist(SessionData data)
