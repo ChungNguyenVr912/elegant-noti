@@ -404,13 +404,16 @@ public sealed class CompanySessionService
 }
 
 /// <summary>
-/// Attaches JSESSIONID + INITSESSIONID to every request and feeds Set-Cookie responses back
+/// Attaches JSESSIONID + INITSESSIONID and X-Requested-With: XMLHttpRequest to every request,
+/// and feeds Set-Cookie responses back
 /// into <see cref="CompanySessionService"/>. Follows redirects itself (inner handler must not),
 /// sending the cookies only while the redirect stays on the original host.
 /// </summary>
 public sealed class SessionCookieHandler : DelegatingHandler
 {
     private const int MaxRedirects = 5;
+    private const string AjaxHeader = "X-Requested-With";
+    private const string AjaxValue = "XMLHttpRequest";
 
     private readonly CompanySessionService _session;
     private readonly bool _followRedirects;
@@ -432,6 +435,10 @@ public sealed class SessionCookieHandler : DelegatingHandler
             bool sameHost = string.Equals(current.RequestUri?.Host, originalHost, StringComparison.OrdinalIgnoreCase);
             if (sameHost && _session.CookieHeader() is { } cookie)
                 current.Headers.TryAddWithoutValidation("Cookie", cookie);
+
+            // The company APIs answer AJAX-style requests only (empty body otherwise).
+            if (!current.Headers.Contains(AjaxHeader))
+                current.Headers.TryAddWithoutValidation(AjaxHeader, AjaxValue);
 
             var response = await base.SendAsync(current, cancellationToken).ConfigureAwait(false);
 
