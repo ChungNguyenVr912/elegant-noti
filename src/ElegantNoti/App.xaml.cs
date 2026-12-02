@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ElegantNoti.Helpers;
+using ElegantNoti.Interop;
 using ElegantNoti.Services;
 using ElegantNoti.ViewModels;
 using Microsoft.Win32;
@@ -36,6 +37,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        NativeMethods.FreeConsole(); // no-op unless started via the dotnet host (publish.ps1 -Dll)
 
         // Single instance: a second launch just asks the first one to show itself.
         _mutex = new Mutex(true, MutexName, out bool createdNew);

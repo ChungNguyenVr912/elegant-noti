@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using ElegantNoti.Helpers;
 using Microsoft.Win32;
 
@@ -32,7 +33,7 @@ public static class AutostartService
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
             if (enable)
-                key.SetValue(ValueName, $"\"{Environment.ProcessPath}\" --minimized");
+                key.SetValue(ValueName, $"{LaunchCommand()} --minimized");
             else
                 key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
@@ -40,5 +41,15 @@ public static class AutostartService
         {
             Log.Write(ex, "Autostart");
         }
+    }
+
+    /// <summary>The exe, or <c>"dotnet.exe" "ElegantNoti.dll"</c> when hosted by dotnet (publish.ps1 -Dll).</summary>
+    private static string LaunchCommand()
+    {
+        string exe = Environment.ProcessPath ?? "";
+        if (!Path.GetFileName(exe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+            return $"\"{exe}\"";
+        string dll = Path.Combine(AppContext.BaseDirectory, "ElegantNoti.dll");
+        return $"\"{exe}\" \"{dll}\"";
     }
 }

@@ -28,6 +28,13 @@ dotnet run --project src/ElegantNoti
 ```
 The lite build rolls forward to newer major runtimes (e.g. .NET 9). Most of its size is the WinRT projection (`Microsoft.Windows.SDK.NET.dll`).
 
+### If the exe is blocked
+On machines whose app control blocks unsigned exes ("blocked by administrator"), publish without an exe and run it through the Microsoft-signed `dotnet.exe` (needs .NET Desktop Runtime 8+):
+```powershell
+./scripts/publish.ps1 -Dll   # -> publish-dll/ (ElegantNoti.cmd + app/)
+```
+Copy the whole `publish-dll` folder and start `ElegantNoti.cmd` (or `dotnet app\ElegantNoti.dll`). "Start with Windows" registers `dotnet.exe "...\ElegantNoti.dll"`.
+
 ## First run: notification access
 The app uses `UserNotificationListener`. If it shows "Chưa có quyền đọc thông báo", open
 **Settings › Privacy & security › Notifications** and allow apps to access notifications. The app reconnects automatically.

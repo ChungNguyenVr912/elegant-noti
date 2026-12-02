@@ -75,6 +75,10 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool DestroyIcon(IntPtr hIcon);
 
+    /// <summary>Detaches the console dotnet.exe opens when the app runs as <c>dotnet ElegantNoti.dll</c>.</summary>
+    [DllImport("kernel32.dll")]
+    public static extern bool FreeConsole();
+
     /// <summary>Makes a (layered) window ignore all mouse input.</summary>
     public static void SetClickThrough(IntPtr hwnd, bool enable)
     {
