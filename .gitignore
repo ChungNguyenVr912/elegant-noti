@@ -5,3 +5,4 @@ publish/
 *.user
 publish-lite/
 publish-dll/
+.claude/settings.local.json
